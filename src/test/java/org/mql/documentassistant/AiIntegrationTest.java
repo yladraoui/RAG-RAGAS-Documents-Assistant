@@ -46,8 +46,18 @@ class AiIntegrationTest {
     }
 
     @Test
+    void rejectsChatWhenApiKeyNotConfigured() {
+        if (!chatService.hasApiKey()) {
+            IllegalStateException ex = assertThrows(IllegalStateException.class,
+                    () -> chatService.sendPrompt("Hello"));
+            assertEquals("Please enter your Groq API key first.", ex.getMessage());
+        }
+    }
+
+    @Test
     @EnabledIfEnvironmentVariable(named = "GROQ_API_KEY", matches = ".+")
     void chatModelGeneratesResponse() {
+        chatService.setGroqApiKey(System.getenv("GROQ_API_KEY"));
         String answer = chatService.sendPrompt("Say hello in one word.");
         assertNotNull(answer);
         assertFalse(answer.isBlank());

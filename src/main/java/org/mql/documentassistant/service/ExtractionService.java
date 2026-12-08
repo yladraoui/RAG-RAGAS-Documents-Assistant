@@ -4,7 +4,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.mql.documentassistant.model.extraction.*;
-import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -24,11 +23,11 @@ import java.util.List;
 @Service
 public class ExtractionService {
 
-    private final ChatClient chatClient;
+    private final ChatService chatService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    public ExtractionService(ChatClient chatClient) {
-        this.chatClient = chatClient;
+    public ExtractionService(ChatService chatService) {
+        this.chatService = chatService;
     }
 
     /**
@@ -51,7 +50,7 @@ public class ExtractionService {
         String systemPrompt = buildSystemPrompt(category);
         String userPrompt = buildUserPrompt(content, category);
 
-        String rawResponse = chatClient.prompt()
+        String rawResponse = chatService.getChatClient().prompt()
                 .system(systemPrompt)
                 .user(userPrompt)
                 .call()

@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 import org.mql.documentassistant.model.DocumentChunk;
+import org.mql.documentassistant.service.ChatService;
 import org.mql.documentassistant.service.DocumentImportResult;
 import org.mql.documentassistant.service.DocumentService;
 import org.mql.documentassistant.service.RagResponse;
@@ -42,6 +43,9 @@ class RagServiceIntegrationTest {
     private RagService ragService;
 
     @Autowired
+    private ChatService chatService;
+
+    @Autowired
     private SemanticSearchService semanticSearchService;
 
     @Autowired
@@ -69,6 +73,7 @@ class RagServiceIntegrationTest {
     @Test
     @EnabledIfEnvironmentVariable(named = "GROQ_API_KEY", matches = ".+")
     void ragAnswersGroundedQuestionsWithCitations() throws IOException {
+        chatService.setGroqApiKey(System.getenv("GROQ_API_KEY"));
         File pdf = createDemoPdf("handbook.pdf",
                 "Employee Onboarding Guide. "
                         + "New employees must complete orientation on their first day. "
@@ -148,6 +153,7 @@ class RagServiceIntegrationTest {
     @Test
     @EnabledIfEnvironmentVariable(named = "GROQ_API_KEY", matches = ".+")
     void ragStatesInsufficientInformation() throws IOException {
+        chatService.setGroqApiKey(System.getenv("GROQ_API_KEY"));
         File pdf = createDemoPdf("limited.pdf",
                 "The company was founded in 2010. "
                         + "It specializes in software development. ");
@@ -183,5 +189,29 @@ class RagServiceIntegrationTest {
         assertThrows(IllegalArgumentException.class, () -> ragService.answer(""));
         assertThrows(IllegalArgumentException.class, () -> ragService.answer("   "));
         assertThrows(IllegalArgumentException.class, () -> ragService.answer(null));
+    }
+
+    @Test
+    void toPlainTextStripsMarkdownFormatting() {
+        String markdown = """
+                ### Summary
+                The **employee onboarding** takes place every *Monday* at `9 AM`.
+                * Bring your [ID badge](https://example.com/id)
+                * Review `my_policy_doc`
+
+                | Day | Activity |
+                | --- | --- |
+                | Mon | Orientation |
+                """;
+        String plain = ragService.toPlainText(markdown);
+
+        assertFalse(plain.contains("**"));
+        assertFalse(plain.contains("###"));
+        assertFalse(plain.contains("`"));
+        assertFalse(plain.contains("[ID badge]("));
+        assertTrue(plain.contains("Summary"));
+        assertTrue(plain.contains("The employee onboarding takes place every Monday at 9 AM."));
+        assertTrue(plain.contains("- Bring your ID badge"));
+        assertTrue(plain.contains("- Review my_policy_doc"));
     }
 }

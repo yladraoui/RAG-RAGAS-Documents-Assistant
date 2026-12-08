@@ -1,6 +1,5 @@
 package org.mql.documentassistant.service;
 
-import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -26,11 +25,11 @@ public class RagService {
 
     private static final int TOP_K = 3;
 
-    private final ChatClient chatClient;
+    private final ChatService chatService;
     private final SemanticSearchService semanticSearchService;
 
-    public RagService(ChatClient chatClient, SemanticSearchService semanticSearchService) {
-        this.chatClient = chatClient;
+    public RagService(ChatService chatService, SemanticSearchService semanticSearchService) {
+        this.chatService = chatService;
         this.semanticSearchService = semanticSearchService;
     }
 
@@ -44,6 +43,9 @@ public class RagService {
     public RagResponse answer(String question) {
         if (question == null || question.trim().isEmpty()) {
             throw new IllegalArgumentException("Question must not be empty.");
+        }
+        if (!chatService.hasApiKey()) {
+            throw new IllegalStateException("Please enter your Groq API key first.");
         }
 
         // Step 1-3: Retrieve top-k relevant chunks and build context
@@ -62,7 +64,7 @@ public class RagService {
         List<SourceReference> sources = buildSources(results);
 
         // Step 4-5: Send contextual prompt to the LLM and get grounded answer
-        String answer = generateAnswer(question, context);
+        String answer = toPlainText(generateAnswer(question, context));
 
         if (answer == null || answer.trim().isEmpty()) {
             answer = "The AI model could not generate an answer at this time. Please try again.";
@@ -107,17 +109,64 @@ public class RagService {
                 4. Distinguish what is in the document from what is uncertain.
                 5. Provide concise and understandable answers.
                 6. Do not cite page numbers or sources that are not in the context.
+                7. Respond in plain text ONLY. Do NOT use any Markdown formatting (no **bold**, *italics*, # headings, backticks, or markdown tables). Use simple sentences and plain dashes (-) if listing items.
 
                 DOCUMENT CONTEXT:
                 """;
 
         String userPrompt = systemPrompt + context +
                 "\nQUESTION: " + question + "\n\n" +
-                "Answer based only on the context above:";
+                "Answer in plain text based only on the context above:";
 
-        return chatClient.prompt()
+        return chatService.getChatClient().prompt()
                 .user(userPrompt)
                 .call()
                 .content();
+    }
+
+    /**
+     * Converts any residual Markdown formatting in the model output into clean,
+     * readable plain text for display in the desktop UI.
+     */
+    public String toPlainText(String text) {
+        if (text == null) {
+            return null;
+        }
+        String result = text.replace("\r\n", "\n");
+
+        // Strip <think>...</think> blocks if present
+        int thinkEnd = result.lastIndexOf("</think>");
+        if (result.contains("<think>") && thinkEnd >= 0) {
+            result = result.substring(thinkEnd + "</think>".length());
+        }
+
+        // Remove fenced code block delimiters while keeping inner text
+        result = result.replaceAll("(?m)^```[a-zA-Z0-9_-]*\\s*$", "");
+        result = result.replaceAll("`([^`]+)`", "$1");
+
+        // Convert Markdown links [label](url) -> label
+        result = result.replaceAll("\\[([^\\]]+)]\\([^)]+\\)", "$1");
+
+        // Strip headings (# Title) and blockquotes (> quote)
+        result = result.replaceAll("(?m)^#{1,6}\\s+", "");
+        result = result.replaceAll("(?m)^>\\s?", "");
+
+        // Remove horizontal rules and Markdown table separator rows
+        result = result.replaceAll("(?m)^\\s*([-*_]){3,}\\s*$", "");
+        result = result.replaceAll("(?m)^\\s*\\|?(?:\\s*:?-+:?\\s*\\|)+\\s*:?-*:?\\s*\\|?\\s*$", "");
+
+        // Normalize bullet markers (* or +) to plain dash (-)
+        result = result.replaceAll("(?m)^(\\s*)[*+]\\s+", "$1- ");
+
+        // Remove bold, italic, and strikethrough markers
+        result = result.replaceAll("\\*\\*(.+?)\\*\\*", "$1");
+        result = result.replaceAll("__(.+?)__", "$1");
+        result = result.replaceAll("(?<!\\w)\\*([^*\\n]+?)\\*(?!\\w)", "$1");
+        result = result.replaceAll("(?<!\\w)_([^_\\n]+?)_(?!\\w)", "$1");
+        result = result.replaceAll("~~(.+?)~~", "$1");
+
+        // Collapse excessive blank lines
+        result = result.replaceAll("\\n{3,}", "\n\n").trim();
+        return result;
     }
 }

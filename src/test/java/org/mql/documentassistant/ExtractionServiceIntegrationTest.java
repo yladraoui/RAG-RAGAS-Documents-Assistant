@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 import org.mql.documentassistant.model.extraction.*;
+import org.mql.documentassistant.service.ChatService;
 import org.mql.documentassistant.service.DocumentImportResult;
 import org.mql.documentassistant.service.DocumentService;
 import org.mql.documentassistant.service.ExtractionService;
@@ -37,6 +38,9 @@ class ExtractionServiceIntegrationTest {
     @Autowired
     private ExtractionService extractionService;
 
+    @Autowired
+    private ChatService chatService;
+
     private File createDemoPdf(String filename, String... pageTexts) throws IOException {
         File pdf = tempDir.resolve(filename).toFile();
         try (PDDocument document = new PDDocument()) {
@@ -59,6 +63,7 @@ class ExtractionServiceIntegrationTest {
     @Test
     @EnabledIfEnvironmentVariable(named = "GROQ_API_KEY", matches = ".+")
     void extractKeyConcepts() throws IOException {
+        chatService.setGroqApiKey(System.getenv("GROQ_API_KEY"));
         File pdf = createDemoPdf("concepts.pdf",
                 "Machine learning is a subset of artificial intelligence that enables systems to learn from data. "
                         + "Deep learning uses neural networks with multiple layers to model complex patterns. "
@@ -84,6 +89,7 @@ class ExtractionServiceIntegrationTest {
     @Test
     @EnabledIfEnvironmentVariable(named = "GROQ_API_KEY", matches = ".+")
     void extractTechnologies() throws IOException {
+        chatService.setGroqApiKey(System.getenv("GROQ_API_KEY"));
         File pdf = createDemoPdf("tech.pdf",
                 "The system runs on Apache Kafka for event streaming and PostgreSQL for data storage. "
                         + "Python is used for data processing and TensorFlow for machine learning models. "
@@ -108,6 +114,7 @@ class ExtractionServiceIntegrationTest {
     @Test
     @EnabledIfEnvironmentVariable(named = "GROQ_API_KEY", matches = ".+")
     void extractImportantDates() throws IOException {
+        chatService.setGroqApiKey(System.getenv("GROQ_API_KEY"));
         File pdf = createDemoPdf("dates.pdf",
                 "The project was initiated on January 15, 2024. "
                         + "The first milestone was completed on March 30, 2024. "
@@ -132,6 +139,7 @@ class ExtractionServiceIntegrationTest {
     @Test
     @EnabledIfEnvironmentVariable(named = "GROQ_API_KEY", matches = ".+")
     void extractMainConclusions() throws IOException {
+        chatService.setGroqApiKey(System.getenv("GROQ_API_KEY"));
         File pdf = createDemoPdf("conclusions.pdf",
                 "The study found that remote work increases productivity by 15%. "
                         + "Employee satisfaction is higher with flexible work arrangements. "

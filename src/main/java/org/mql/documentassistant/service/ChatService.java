@@ -1,19 +1,76 @@
 package org.mql.documentassistant.service;
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.openai.OpenAiChatModel;
+import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.openai.api.OpenAiApi;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.util.concurrent.atomic.AtomicReference;
+
 /**
- * Service that sends prompts to the configured OpenAI-compatible chat model
- * (Groq llama-3.3-70b-versatile) using Spring AI's ChatClient abstraction.
+ * Service managing the Groq OpenAI-compatible ChatClient in memory.
+ * Supports setting the Groq API key at runtime from the UI without
+ * requiring external environment variables or config files.
  */
 @Service
 public class ChatService {
 
-    private final ChatClient chatClient;
+    private static final String GROQ_BASE_URL = "https://api.groq.com/openai";
+    private static final double DEFAULT_TEMPERATURE = 0.1;
 
-    public ChatService(ChatClient chatClient) {
-        this.chatClient = chatClient;
+    private final AtomicReference<ChatClient> chatClientRef = new AtomicReference<>();
+    private final String model;
+    private volatile boolean apiKeyConfigured;
+
+    public ChatService(
+            ChatClient chatClient,
+            @Value("${spring.ai.openai.api-key:not-set}") String initialApiKey,
+            @Value("${spring.ai.openai.chat.options.model:llama-3.3-70b-versatile}") String model) {
+        this.chatClientRef.set(chatClient);
+        this.model = model;
+        this.apiKeyConfigured = isRealKey(initialApiKey);
+    }
+
+    /**
+     * Configures a new Groq ChatClient in memory using the supplied API key.
+     *
+     * @param apiKey the Groq API key
+     */
+    public void setGroqApiKey(String apiKey) {
+        if (!isRealKey(apiKey)) {
+            throw new IllegalArgumentException("Groq API key must not be empty.");
+        }
+
+        OpenAiApi openAiApi = OpenAiApi.builder()
+                .baseUrl(GROQ_BASE_URL)
+                .apiKey(apiKey.trim())
+                .build();
+
+        OpenAiChatOptions options = OpenAiChatOptions.builder()
+                .model(model)
+                .temperature(DEFAULT_TEMPERATURE)
+                .build();
+
+        OpenAiChatModel chatModel = OpenAiChatModel.builder()
+                .openAiApi(openAiApi)
+                .defaultOptions(options)
+                .build();
+
+        chatClientRef.set(ChatClient.create(chatModel));
+        apiKeyConfigured = true;
+    }
+
+    public boolean hasApiKey() {
+        return apiKeyConfigured;
+    }
+
+    public ChatClient getChatClient() {
+        if (!apiKeyConfigured) {
+            throw new IllegalStateException("Please enter your Groq API key first.");
+        }
+        return chatClientRef.get();
     }
 
     /**
@@ -23,9 +80,13 @@ public class ChatService {
      * @return the model-generated response
      */
     public String sendPrompt(String prompt) {
-        return chatClient.prompt()
+        return getChatClient().prompt()
                 .user(prompt)
                 .call()
                 .content();
+    }
+
+    private boolean isRealKey(String key) {
+        return key != null && !key.isBlank() && !"not-set".equalsIgnoreCase(key.trim());
     }
 }

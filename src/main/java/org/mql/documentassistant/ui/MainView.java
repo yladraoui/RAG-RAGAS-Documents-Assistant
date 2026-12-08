@@ -27,10 +27,16 @@ public class MainView extends BorderPane {
     private final RagService ragService;
     private final ExtractionService extractionService;
     private final SemanticSearchService semanticSearchService;
+    private final ChatService chatService;
     private final ExecutorService executor = Executors.newFixedThreadPool(4);
 
     private String importedDocumentText = null;
     private boolean documentIndexed = false;
+
+    // Groq API key top bar controls
+    private final PasswordField groqApiKeyField = new PasswordField();
+    private final Button applyApiKeyButton = new Button("Apply");
+    private final Label apiKeyStatusLabel = new Label("Not set");
 
     // Document section controls
     private final Label filenameLabel = new Label("No document imported");
@@ -55,11 +61,13 @@ public class MainView extends BorderPane {
     private final ProgressIndicator extractionProgress = new ProgressIndicator();
 
     public MainView(DocumentService documentService, RagService ragService,
-                    ExtractionService extractionService, SemanticSearchService semanticSearchService) {
+                    ExtractionService extractionService, SemanticSearchService semanticSearchService,
+                    ChatService chatService) {
         this.documentService = documentService;
         this.ragService = ragService;
         this.extractionService = extractionService;
         this.semanticSearchService = semanticSearchService;
+        this.chatService = chatService;
 
         initializeControls();
         buildLayout();
@@ -68,6 +76,10 @@ public class MainView extends BorderPane {
     }
 
     private void initializeControls() {
+        groqApiKeyField.setPromptText("Paste gsk_... key here");
+        applyApiKeyButton.getStyleClass().add("primary-button");
+        apiKeyStatusLabel.setStyle("-fx-text-fill: #7f8c8d;");
+
         importButton.getStyleClass().add("primary-button");
         sendButton.getStyleClass().add("primary-button");
         extractButton.getStyleClass().add("primary-button");
@@ -109,8 +121,23 @@ public class MainView extends BorderPane {
     private void buildLayout() {
         getStyleClass().add("main-view");
 
-        setTop(createDocumentSection());
+        VBox topContainer = new VBox(createApiKeyBar(), createDocumentSection());
+        setTop(topContainer);
         setCenter(createTabs());
+    }
+
+    private HBox createApiKeyBar() {
+        HBox bar = new HBox(8);
+        bar.setAlignment(Pos.CENTER_LEFT);
+        bar.setPadding(new Insets(8, 16, 8, 16));
+        bar.setStyle("-fx-background-color: #f4f6f8; -fx-border-color: #e0e0e0; -fx-border-width: 0 0 1 0;");
+
+        Label keyLabel = new Label("Groq API Key:");
+        keyLabel.getStyleClass().add("field-label");
+        HBox.setHgrow(groqApiKeyField, Priority.ALWAYS);
+
+        bar.getChildren().addAll(keyLabel, groqApiKeyField, applyApiKeyButton, apiKeyStatusLabel);
+        return bar;
     }
 
     private VBox createDocumentSection() {
@@ -217,9 +244,22 @@ public class MainView extends BorderPane {
     }
 
     private void setupEventHandlers() {
+        applyApiKeyButton.setOnAction(e -> applyGroqApiKey());
         importButton.setOnAction(e -> importPdf());
         sendButton.setOnAction(e -> askQuestion());
         extractButton.setOnAction(e -> extractInformation());
+    }
+
+    private void applyGroqApiKey() {
+        String key = groqApiKeyField.getText() != null ? groqApiKeyField.getText().trim() : "";
+        if (key.isEmpty()) {
+            apiKeyStatusLabel.setText("Not set");
+            apiKeyStatusLabel.setStyle("-fx-text-fill: #c0392b; -fx-font-weight: bold;");
+            return;
+        }
+        chatService.setGroqApiKey(key);
+        apiKeyStatusLabel.setText("Ready");
+        apiKeyStatusLabel.setStyle("-fx-text-fill: #2e7d32; -fx-font-weight: bold;");
     }
 
     private void importPdf() {
@@ -275,6 +315,10 @@ public class MainView extends BorderPane {
     }
 
     private void askQuestion() {
+        if (!chatService.hasApiKey()) {
+            answerArea.setText("Please enter your Groq API key first.");
+            return;
+        }
         String question = questionField.getText().trim();
         if (question.isEmpty() || !documentIndexed) {
             return;
@@ -309,6 +353,10 @@ public class MainView extends BorderPane {
     }
 
     private void extractInformation() {
+        if (!chatService.hasApiKey()) {
+            extractionResultArea.setText("Please enter your Groq API key first.");
+            return;
+        }
         if (!documentIndexed || importedDocumentText == null) {
             return;
         }

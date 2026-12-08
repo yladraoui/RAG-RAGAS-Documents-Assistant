@@ -1,6 +1,7 @@
 package org.mql.documentassistant.ui;
 
 import org.mql.documentassistant.config.AppConfig;
+import org.mql.documentassistant.service.ChatService;
 import org.mql.documentassistant.service.DocumentService;
 import org.mql.documentassistant.service.RagService;
 import org.mql.documentassistant.service.ExtractionService;
@@ -35,8 +36,9 @@ public class DocumentAssistantApp extends Application {
         RagService ragService = springContext.getBean(RagService.class);
         ExtractionService extractionService = springContext.getBean(ExtractionService.class);
         SemanticSearchService semanticSearchService = springContext.getBean(SemanticSearchService.class);
+        ChatService chatService = springContext.getBean(ChatService.class);
 
-        MainView mainView = new MainView(documentService, ragService, extractionService, semanticSearchService);
+        MainView mainView = new MainView(documentService, ragService, extractionService, semanticSearchService, chatService);
 
         Scene scene = new Scene(mainView, 1000, 700);
         scene.getStylesheets().add(getClass().getResource("/style.css").toExternalForm());

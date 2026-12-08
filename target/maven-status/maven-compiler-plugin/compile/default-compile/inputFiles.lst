@@ -13,7 +13,6 @@ C:\document-assistant\src\main\java\org\mql\documentassistant\service\DocumentIm
 C:\document-assistant\src\main\java\org\mql\documentassistant\service\DocumentService.java
 C:\document-assistant\src\main\java\org\mql\documentassistant\service\EmbeddingService.java
 C:\document-assistant\src\main\java\org\mql\documentassistant\service\ExtractionService.java
-C:\document-assistant\src\main\java\org\mql\documentassistant\service\InMemoryVectorStore.java
 C:\document-assistant\src\main\java\org\mql\documentassistant\service\RagResponse.java
 C:\document-assistant\src\main\java\org\mql\documentassistant\service\RagService.java
 C:\document-assistant\src\main\java\org\mql\documentassistant\service\SemanticSearchService.java

@@ -13,7 +13,7 @@ import java.util.stream.Collectors;
  *  1. Receive the user's question.
  *  2. Search the vector store using semantic similarity (top-3).
  *  3. Construct a contextual prompt from retrieved passages.
- *  4. Send the question + context to Qwen via ChatClient.
+ *  4. Send the question + context to the cloud LLM via ChatClient.
  *  5. Generate a grounded answer with programmatic citations.
  *
  * The system prompt instructs the LLM to answer only using the supplied
@@ -61,7 +61,7 @@ public class RagService {
         String context = buildContext(results);
         List<SourceReference> sources = buildSources(results);
 
-        // Step 4-5: Send contextual prompt to Qwen and get grounded answer
+        // Step 4-5: Send contextual prompt to the LLM and get grounded answer
         String answer = generateAnswer(question, context);
 
         if (answer == null || answer.trim().isEmpty()) {

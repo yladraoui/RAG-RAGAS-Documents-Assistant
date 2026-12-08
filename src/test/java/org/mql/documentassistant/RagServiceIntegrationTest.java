@@ -6,13 +6,13 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 import org.mql.documentassistant.model.DocumentChunk;
 import org.mql.documentassistant.service.DocumentImportResult;
 import org.mql.documentassistant.service.DocumentService;
 import org.mql.documentassistant.service.RagResponse;
 import org.mql.documentassistant.service.RagService;
-import org.mql.documentassistant.service.SemanticSearchService;
 import org.mql.documentassistant.service.SemanticSearchService;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -67,6 +67,7 @@ class RagServiceIntegrationTest {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "GROQ_API_KEY", matches = ".+")
     void ragAnswersGroundedQuestionsWithCitations() throws IOException {
         File pdf = createDemoPdf("handbook.pdf",
                 "Employee Onboarding Guide. "
@@ -145,6 +146,7 @@ class RagServiceIntegrationTest {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "GROQ_API_KEY", matches = ".+")
     void ragStatesInsufficientInformation() throws IOException {
         File pdf = createDemoPdf("limited.pdf",
                 "The company was founded in 2010. "

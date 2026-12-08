@@ -4,8 +4,8 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
 
 /**
- * Service that sends prompts to the Ollama chat model (qwen3.5:0.8b)
- * using Spring AI's ChatClient abstraction.
+ * Service that sends prompts to the configured OpenAI-compatible chat model
+ * (Groq llama-3.3-70b-versatile) using Spring AI's ChatClient abstraction.
  */
 @Service
 public class ChatService {

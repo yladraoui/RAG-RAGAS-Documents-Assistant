@@ -9,8 +9,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * Service that generates embeddings for text input using the Ollama embedding
- * model (EmbeddingGemma) via Spring AI's EmbeddingModel abstraction.
+ * Service that generates embeddings for text input using the local in-process
+ * ONNX model (all-MiniLM-L6-v2, 384 dimensions) via Spring AI's EmbeddingModel abstraction.
  */
 @Service
 public class EmbeddingService {

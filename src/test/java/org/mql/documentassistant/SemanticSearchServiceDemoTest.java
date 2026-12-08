@@ -102,6 +102,6 @@ class SemanticSearchServiceDemoTest {
 
         // 3. Three semantic queries (with Spring context for full pipeline)
         // The full search pipeline is tested in SemanticSearchServiceIntegrationTest
-        // which loads the Spring context with EmbeddingGemma.
+        // which loads the Spring context with local TransformersEmbeddingModel (all-MiniLM-L6-v2).
     }
 }

@@ -8,16 +8,14 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Structured information extraction service.
  *
- * Extracts useful information from imported PDF content using the LLM (Qwen)
- * and returns structured JSON results. Supports four extraction categories:
- * key concepts, technologies, important dates, and main conclusions.
+ * Extracts useful information from imported PDF content using the configured LLM
+ * (via Spring AI ChatClient) and returns structured JSON results. Supports four
+ * extraction categories: key concepts, technologies, important dates, and main conclusions.
  *
  * The LLM receives document content as context and returns structured JSON.
  * Malformed responses are handled gracefully; missing information is not
@@ -147,7 +145,24 @@ public class ExtractionService {
         String cleaned = cleanJsonResponse(rawResponse);
 
         try {
+            if (cleaned.isEmpty()) {
+                return ExtractionResultDto.builder()
+                        .category(category)
+                        .parsedSuccessfully(false)
+                        .parseError("Model returned an empty JSON response.")
+                        .rawJson(rawResponse)
+                        .build();
+            }
+
             JsonNode root = objectMapper.readTree(cleaned);
+            if (!root.isObject()) {
+                return ExtractionResultDto.builder()
+                        .category(category)
+                        .parsedSuccessfully(false)
+                        .parseError("Expected a JSON object response.")
+                        .rawJson(rawResponse)
+                        .build();
+            }
 
             switch (category) {
                 case KEY_CONCEPTS -> {
@@ -210,9 +225,14 @@ public class ExtractionService {
 
     private String cleanJsonResponse(String raw) {
         if (raw == null) {
-            return "{}";
+            return "";
         }
         String trimmed = raw.trim();
+        // Strip <think>...</think> reasoning blocks if emitted by a reasoning model
+        int thinkEnd = trimmed.lastIndexOf("</think>");
+        if (trimmed.contains("<think>") && thinkEnd >= 0) {
+            trimmed = trimmed.substring(thinkEnd + "</think>".length()).trim();
+        }
         // Remove markdown code fences if present
         if (trimmed.startsWith("```")) {
             int firstNewline = trimmed.indexOf('\n');

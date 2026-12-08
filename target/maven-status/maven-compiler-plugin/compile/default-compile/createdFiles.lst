@@ -17,11 +17,9 @@ org\mql\documentassistant\model\extraction\TechnologyDto.class
 org\mql\documentassistant\service\RagService.class
 org\mql\documentassistant\model\extraction\ConceptDto.class
 org\mql\documentassistant\model\extraction\ExtractionCategory.class
-org\mql\documentassistant\service\InMemoryVectorStore.class
 org\mql\documentassistant\MainApp.class
 org\mql\documentassistant\service\EmbeddingService.class
 org\mql\documentassistant\service\SemanticSearchService$SearchResult.class
 org\mql\documentassistant\model\extraction\ExtractionResultDto.class
-org\mql\documentassistant\service\InMemoryVectorStore$ScoredDocument.class
 org\mql\documentassistant\service\ChatService.class
 org\mql\documentassistant\service\DocumentImportException.class

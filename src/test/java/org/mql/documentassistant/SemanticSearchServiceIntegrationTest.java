@@ -23,8 +23,8 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Integration test for semantic retrieval using EmbeddingGemma and the
- * in-memory vector store. Runs three different queries about the sample PDF
+ * Integration test for semantic retrieval using local ONNX embeddings (all-MiniLM-L6-v2)
+ * and Spring AI's SimpleVectorStore. Runs three different queries about the sample PDF
  * and displays retrieved passages with relevance scores and source metadata.
  */
 @SpringBootTest(webEnvironment = org.springframework.boot.test.context.SpringBootTest.WebEnvironment.NONE,
@@ -144,9 +144,9 @@ class SemanticSearchServiceIntegrationTest {
     }
 
     @Test
-    void embeddingModelProduces768Dimensions() {
+    void embeddingModelProduces384Dimensions() {
         float[] embedding = embeddingModel.embed("test");
-        assertEquals(768, embedding.length);
+        assertEquals(384, embedding.length);
         System.out.println("Embedding dimension: " + embedding.length);
     }
 }

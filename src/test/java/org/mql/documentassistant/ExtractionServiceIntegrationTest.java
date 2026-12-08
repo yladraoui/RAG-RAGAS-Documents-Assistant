@@ -6,6 +6,7 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 import org.mql.documentassistant.model.extraction.*;
 import org.mql.documentassistant.service.DocumentImportResult;
@@ -56,6 +57,7 @@ class ExtractionServiceIntegrationTest {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "GROQ_API_KEY", matches = ".+")
     void extractKeyConcepts() throws IOException {
         File pdf = createDemoPdf("concepts.pdf",
                 "Machine learning is a subset of artificial intelligence that enables systems to learn from data. "
@@ -75,11 +77,12 @@ class ExtractionServiceIntegrationTest {
 
         assertNotNull(extraction);
         assertEquals(ExtractionCategory.KEY_CONCEPTS, extraction.category());
-        // Concepts may or may not be parsed depending on Qwen output, but structure should be valid
+        // Verify parsed structure is valid
         assertNotNull(extraction.concepts());
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "GROQ_API_KEY", matches = ".+")
     void extractTechnologies() throws IOException {
         File pdf = createDemoPdf("tech.pdf",
                 "The system runs on Apache Kafka for event streaming and PostgreSQL for data storage. "
@@ -103,6 +106,7 @@ class ExtractionServiceIntegrationTest {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "GROQ_API_KEY", matches = ".+")
     void extractImportantDates() throws IOException {
         File pdf = createDemoPdf("dates.pdf",
                 "The project was initiated on January 15, 2024. "
@@ -126,6 +130,7 @@ class ExtractionServiceIntegrationTest {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "GROQ_API_KEY", matches = ".+")
     void extractMainConclusions() throws IOException {
         File pdf = createDemoPdf("conclusions.pdf",
                 "The study found that remote work increases productivity by 15%. "

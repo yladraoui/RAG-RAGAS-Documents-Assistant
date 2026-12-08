@@ -1,0 +1,445 @@
+package org.mql.documentassistant.ui;
+
+import org.mql.documentassistant.model.extraction.*;
+import org.mql.documentassistant.service.*;
+import org.mql.documentassistant.model.DocumentChunk;
+import org.mql.documentassistant.service.SourceReference;
+import javafx.application.Platform;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.stage.FileChooser;
+
+import java.io.File;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Main desktop view with three functional sections:
+ * Document import, RAG chat, and information extraction.
+ * All long-running AI operations run on background threads.
+ */
+public class MainView extends BorderPane {
+
+    private final DocumentService documentService;
+    private final RagService ragService;
+    private final ExtractionService extractionService;
+    private final SemanticSearchService semanticSearchService;
+    private final ExecutorService executor = Executors.newFixedThreadPool(4);
+
+    private String importedDocumentText = null;
+    private boolean documentIndexed = false;
+
+    // Document section controls
+    private final Label filenameLabel = new Label("No document imported");
+    private final Label statusLabel = new Label("Status: Ready");
+    private final Label pagesLabel = new Label("Pages: 0");
+    private final Label chunksLabel = new Label("Chunks: 0");
+    private final Button importButton = new Button("Import PDF");
+    private final ProgressIndicator importProgress = new ProgressIndicator();
+
+    // RAG chat section controls
+    private final TextArea questionField = new TextArea();
+    private final Button sendButton = new Button("Send");
+    private final TextArea answerArea = new TextArea();
+    private final TextArea sourcesArea = new TextArea();
+    private final ProgressIndicator ragProgress = new ProgressIndicator();
+
+    // Extraction section controls
+    private final ComboBox<ExtractionCategory> categoryCombo = new ComboBox<>();
+    private final Button extractButton = new Button("Extract");
+    private final TextArea extractionResultArea = new TextArea();
+    private final TextArea extractionJsonArea = new TextArea();
+    private final ProgressIndicator extractionProgress = new ProgressIndicator();
+
+    public MainView(DocumentService documentService, RagService ragService,
+                    ExtractionService extractionService, SemanticSearchService semanticSearchService) {
+        this.documentService = documentService;
+        this.ragService = ragService;
+        this.extractionService = extractionService;
+        this.semanticSearchService = semanticSearchService;
+
+        initializeControls();
+        buildLayout();
+        setupEventHandlers();
+        updateUiState();
+    }
+
+    private void initializeControls() {
+        importButton.getStyleClass().add("primary-button");
+        sendButton.getStyleClass().add("primary-button");
+        extractButton.getStyleClass().add("primary-button");
+
+        sendButton.setDisable(true);
+        extractButton.setDisable(true);
+
+        questionField.setPromptText("Type your question about the document...");
+        questionField.setPrefRowCount(3);
+        questionField.setWrapText(true);
+
+        answerArea.setEditable(false);
+        answerArea.setWrapText(true);
+        answerArea.setPrefRowCount(8);
+
+        sourcesArea.setEditable(false);
+        sourcesArea.setWrapText(true);
+        sourcesArea.setPrefRowCount(6);
+        sourcesArea.setStyle("-fx-control-inner-background: #f5f5f5;");
+
+        extractionResultArea.setEditable(false);
+        extractionResultArea.setWrapText(true);
+        extractionResultArea.setPrefRowCount(10);
+
+        extractionJsonArea.setEditable(false);
+        extractionJsonArea.setWrapText(true);
+        extractionJsonArea.setPrefRowCount(10);
+        extractionJsonArea.setStyle("-fx-font-family: monospace; -fx-font-size: 11px; -fx-control-inner-background: #fafafa;");
+
+        importProgress.setVisible(false);
+        ragProgress.setVisible(false);
+        extractionProgress.setVisible(false);
+
+        categoryCombo.getItems().addAll(ExtractionCategory.values());
+        categoryCombo.setValue(ExtractionCategory.KEY_CONCEPTS);
+        categoryCombo.setDisable(true);
+    }
+
+    private void buildLayout() {
+        getStyleClass().add("main-view");
+
+        setTop(createDocumentSection());
+        setCenter(createTabs());
+    }
+
+    private VBox createDocumentSection() {
+        VBox section = new VBox(12);
+        section.getStyleClass().add("section");
+        section.setPadding(new Insets(16));
+
+        Label title = new Label("A. Document");
+        title.getStyleClass().add("section-title");
+
+        GridPane infoGrid = new GridPane();
+        infoGrid.setHgap(16);
+        infoGrid.setVgap(8);
+
+        infoGrid.add(new Label("File:"), 0, 0);
+        infoGrid.add(filenameLabel, 1, 0);
+        infoGrid.add(new Label("Status:"), 0, 1);
+        infoGrid.add(statusLabel, 1, 1);
+        infoGrid.add(new Label("Pages:"), 0, 2);
+        infoGrid.add(pagesLabel, 1, 2);
+        infoGrid.add(new Label("Chunks:"), 0, 3);
+        infoGrid.add(chunksLabel, 1, 3);
+
+        HBox importBox = new HBox(12);
+        importBox.setAlignment(Pos.CENTER_LEFT);
+        importBox.getChildren().addAll(importButton, importProgress, new Label("Chunk size: 1000 chars, overlap: 150"));
+
+        section.getChildren().addAll(title, infoGrid, importBox, new Separator());
+        return section;
+    }
+
+    private TabPane createTabs() {
+        TabPane tabPane = new TabPane();
+        tabPane.getStyleClass().add("main-tabs");
+
+        Tab documentTab = new Tab("Document", createDocumentSection());
+        documentTab.setClosable(false);
+
+        Tab ragTab = new Tab("RAG Chat", createRagSection());
+        ragTab.setClosable(false);
+
+        Tab extractionTab = new Tab("Extraction", createExtractionSection());
+        extractionTab.setClosable(false);
+
+        tabPane.getTabs().addAll(documentTab, ragTab, extractionTab);
+        return tabPane;
+    }
+
+    private VBox createRagSection() {
+        VBox section = new VBox(12);
+        section.getStyleClass().add("section");
+        section.setPadding(new Insets(16));
+
+        Label title = new Label("B. RAG Chat");
+        title.getStyleClass().add("section-title");
+
+        Label hint = new Label("Ask a question about the imported document.");
+        hint.getStyleClass().add("hint");
+
+        HBox inputBox = new HBox(8);
+        inputBox.setAlignment(Pos.CENTER_LEFT);
+        questionField.setMaxWidth(Double.MAX_VALUE);
+        VBox.setVgrow(questionField, Priority.ALWAYS);
+        HBox.setHgrow(questionField, Priority.ALWAYS);
+        inputBox.getChildren().addAll(questionField, sendButton, ragProgress);
+
+        Label answerLabel = new Label("Answer:");
+        answerLabel.getStyleClass().add("field-label");
+
+        Label sourcesLabel = new Label("Sources:");
+        sourcesLabel.getStyleClass().add("field-label");
+
+        section.getChildren().addAll(title, hint, inputBox, answerLabel, answerArea, sourcesLabel, sourcesArea);
+        return section;
+    }
+
+    private VBox createExtractionSection() {
+        VBox section = new VBox(12);
+        section.getStyleClass().add("section");
+        section.setPadding(new Insets(16));
+
+        Label title = new Label("C. Information Extraction");
+        title.getStyleClass().add("section-title");
+
+        Label hint = new Label("Select a category and extract structured information from the document.");
+        hint.getStyleClass().add("hint");
+
+        HBox categoryBox = new HBox(12);
+        categoryBox.setAlignment(Pos.CENTER_LEFT);
+        categoryBox.getChildren().addAll(new Label("Category:"), categoryCombo, extractButton, extractionProgress);
+
+        Label resultLabel = new Label("Results:");
+        resultLabel.getStyleClass().add("field-label");
+
+        TabPane resultTabs = new TabPane();
+        Tab resultsTab = new Tab("Results", extractionResultArea);
+        resultsTab.setClosable(false);
+        Tab jsonTab = new Tab("JSON", extractionJsonArea);
+        jsonTab.setClosable(false);
+        resultTabs.getTabs().addAll(resultsTab, jsonTab);
+
+        section.getChildren().addAll(title, hint, categoryBox, resultLabel, resultTabs);
+        return section;
+    }
+
+    private void setupEventHandlers() {
+        importButton.setOnAction(e -> importPdf());
+        sendButton.setOnAction(e -> askQuestion());
+        extractButton.setOnAction(e -> extractInformation());
+    }
+
+    private void importPdf() {
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle("Select PDF Document");
+        fileChooser.getExtensionFilters().add(
+                new FileChooser.ExtensionFilter("PDF Files", "*.pdf")
+        );
+        File file = fileChooser.showOpenDialog(getScene().getWindow());
+        if (file == null) {
+            return;
+        }
+
+        importButton.setDisable(true);
+        importProgress.setVisible(true);
+        statusLabel.setText("Status: Processing...");
+        filenameLabel.setText(file.getName());
+
+        executor.submit(() -> {
+            try {
+                DocumentImportResult result = documentService.importPdf(file);
+
+                Platform.runLater(() -> {
+                    importedDocumentText = result.getText();
+                    documentIndexed = true;
+                    pagesLabel.setText("Pages: " + result.getPageCount());
+                    chunksLabel.setText("Chunks: " + result.getChunkCount());
+                    statusLabel.setText("Status: Indexed (" + result.getChunkCount() + " chunks)");
+                    importProgress.setVisible(false);
+                    importButton.setDisable(false);
+                    sendButton.setDisable(false);
+                    extractButton.setDisable(false);
+                    categoryCombo.setDisable(false);
+                    updateUiState();
+
+                    showInfo("Document Imported",
+                            "File: " + result.getFilename() + "\n" +
+                                    "Pages: " + result.getPageCount() + "\n" +
+                                    "Chunks: " + result.getChunkCount());
+                });
+
+                semanticSearchService.indexDocuments(result.getChunks());
+
+            } catch (Exception ex) {
+                Platform.runLater(() -> {
+                    importProgress.setVisible(false);
+                    importButton.setDisable(false);
+                    statusLabel.setText("Status: Error");
+                    showError("Import Failed", ex.getMessage());
+                });
+            }
+        });
+    }
+
+    private void askQuestion() {
+        String question = questionField.getText().trim();
+        if (question.isEmpty() || !documentIndexed) {
+            return;
+        }
+
+        sendButton.setDisable(true);
+        ragProgress.setVisible(true);
+        answerArea.clear();
+        sourcesArea.clear();
+
+        executor.submit(() -> {
+            try {
+                RagResponse response = ragService.answer(question);
+
+                Platform.runLater(() -> {
+                    answerArea.setText(response.answer());
+                    sourcesArea.setText(formatSources(response.sources()));
+                    ragProgress.setVisible(false);
+                    sendButton.setDisable(false);
+                    updateUiState();
+                });
+
+            } catch (Exception ex) {
+                Platform.runLater(() -> {
+                    answerArea.setText("Error: " + ex.getMessage());
+                    ragProgress.setVisible(false);
+                    sendButton.setDisable(false);
+                    updateUiState();
+                });
+            }
+        });
+    }
+
+    private void extractInformation() {
+        if (!documentIndexed || importedDocumentText == null) {
+            return;
+        }
+
+        ExtractionCategory category = categoryCombo.getValue();
+
+        extractButton.setDisable(true);
+        extractionProgress.setVisible(true);
+        extractionResultArea.clear();
+        extractionJsonArea.clear();
+
+        executor.submit(() -> {
+            try {
+                ExtractionResultDto extraction = extractionService.extract(importedDocumentText, category);
+
+                Platform.runLater(() -> {
+                    extractionProgress.setVisible(false);
+                    extractButton.setDisable(false);
+                    updateUiState();
+
+                    StringBuilder sb = new StringBuilder();
+                    switch (category) {
+                        case KEY_CONCEPTS -> {
+                            List<ConceptDto> concepts = extraction.concepts();
+                            if (concepts.isEmpty()) {
+                                sb.append("No key concepts found.\n");
+                            } else {
+                                for (ConceptDto c : concepts) {
+                                    sb.append("• ").append(c.concept()).append("\n");
+                                    sb.append("  Definition: ").append(c.definition()).append("\n");
+                                    sb.append("  Page: ").append(c.pageNumber() != null ? c.pageNumber() : "N/A").append("\n\n");
+                                }
+                            }
+                        }
+                        case TECHNOLOGIES -> {
+                            List<TechnologyDto> technologies = extraction.technologies();
+                            if (technologies.isEmpty()) {
+                                sb.append("No technologies found.\n");
+                            } else {
+                                for (TechnologyDto t : technologies) {
+                                    sb.append("• ").append(t.technology()).append("\n");
+                                    sb.append("  Page: ").append(t.pageNumber() != null ? t.pageNumber() : "N/A").append("\n\n");
+                                }
+                            }
+                        }
+                        case IMPORTANT_DATES -> {
+                            List<DateDto> dates = extraction.dates();
+                            if (dates.isEmpty()) {
+                                sb.append("No dates found.\n");
+                            } else {
+                                for (DateDto d : dates) {
+                                    sb.append("• ").append(d.date()).append("\n");
+                                    sb.append("  Description: ").append(d.description()).append("\n");
+                                    sb.append("  Page: ").append(d.pageNumber() != null ? d.pageNumber() : "N/A").append("\n\n");
+                                }
+                            }
+                        }
+                        case MAIN_CONCLUSIONS -> {
+                            List<ConclusionDto> conclusions = extraction.conclusions();
+                            if (conclusions.isEmpty()) {
+                                sb.append("No conclusions found.\n");
+                            } else {
+                                for (ConclusionDto c : conclusions) {
+                                    sb.append("• ").append(c.conclusion()).append("\n");
+                                    sb.append("  Page: ").append(c.pageNumber() != null ? c.pageNumber() : "N/A").append("\n\n");
+                                }
+                            }
+                        }
+                    }
+                    extractionResultArea.setText(sb.toString());
+                    extractionJsonArea.setText(extraction.rawJson());
+
+                    if (!extraction.parsedSuccessfully()) {
+                        showWarning("Parsing Warning", extraction.parseError() != null ? extraction.parseError() : "Partial parse.");
+                    }
+                });
+
+            } catch (Exception ex) {
+                Platform.runLater(() -> {
+                    extractionProgress.setVisible(false);
+                    extractButton.setDisable(false);
+                    extractionResultArea.setText("Error: " + ex.getMessage());
+                    updateUiState();
+                });
+            }
+        });
+    }
+
+    private String formatSources(List<SourceReference> sources) {
+        if (sources == null || sources.isEmpty()) {
+            return "No sources.";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < sources.size(); i++) {
+            SourceReference s = sources.get(i);
+            sb.append("[").append(i + 1).append("] ")
+              .append(s.documentName()).append(", page ").append(s.pageNumber())
+              .append("\n    ")
+              .append(s.passage().length() > 200 ? s.passage().substring(0, 200) + "..." : s.passage())
+              .append("\n\n");
+        }
+        return sb.toString();
+    }
+
+    private void updateUiState() {
+        sendButton.setDisable(!documentIndexed);
+        extractButton.setDisable(!documentIndexed);
+        categoryCombo.setDisable(!documentIndexed);
+    }
+
+    private void showInfo(String title, String message) {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
+    }
+
+    private void showError(String title, String message) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
+    }
+
+    private void showWarning(String title, String message) {
+        Alert alert = new Alert(Alert.AlertType.WARNING);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
+    }
+}

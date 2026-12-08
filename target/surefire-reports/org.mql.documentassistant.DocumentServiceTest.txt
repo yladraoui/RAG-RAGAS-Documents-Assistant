@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: org.mql.documentassistant.DocumentServiceTest
 -------------------------------------------------------------------------------
-Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.504 s -- in org.mql.documentassistant.DocumentServiceTest
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.668 s -- in org.mql.documentassistant.DocumentServiceTest

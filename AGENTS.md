@@ -1,0 +1,125 @@
+# AGENTS.md — AI-Powered Document Assistant (Groq project)
+
+Single source of truth for AI agents working on this repository. Updated after every task.
+
+## 1. Project overview
+
+AI-Powered Document Assistant — an academic RAG demonstration built as a JavaFX desktop application (single JVM, no embedded web server).
+
+Today the app:
+- Imports ONE PDF at a time (Apache PDFBox), extracts text page by page, chunks it with page references, indexes chunks into Spring AI `SimpleVectorStore` backed by local in-process ONNX embeddings (`all-MiniLM-L6-v2`, 384 dims).
+- Answers natural-language questions about the document via RAG: semantic similarity search (top-3 chunks) → context built from retrieved chunks → Groq LLM (`llama-3.3-70b-versatile` via Spring AI OpenAI-compatible `ChatClient`) → grounded answer with programmatic source citations (document + page).
+- Supports structured information extraction (key concepts, technologies, important dates, main conclusions) as JSON.
+- UI: JavaFX with Document / RAG Chat / Extraction tabs. Groq API key set via UI or `GROQ_API_KEY` env var.
+
+Known limitations (roadmap addresses them): single document at a time, PDF only, no OCR, character-based chunking, in-memory only, no persistent storage, no auth.
+
+## 2. Tech stack, folder structure, install / run / test
+
+Tech stack:
+- Java 21, Maven 3.9+
+- Spring Boot 3.4.5 (`spring.main.web-application-type=none`, no `spring-boot-starter-web`)
+- Spring AI 1.0.0: `spring-ai-starter-model-openai` (Groq), `spring-ai-starter-model-transformers` (ONNX embeddings), `spring-ai-vector-store` (`SimpleVectorStore`)
+- JavaFX 21 (desktop UI)
+- Apache PDFBox 3.0.3 (PDF extraction)
+- Jackson (JSON for extraction)
+- JUnit 5 (5.11.3) + Spring Boot test support
+
+Folder structure:
+```
+src/main/java/org/mql/documentassistant/
+  MainApp.java                      — JavaFX entry point
+  DocumentAssistantApp.java         — JavaFX Application, boots Spring context
+  config/AppConfig.java             — Spring config: ChatClient bean, SimpleVectorStore bean, component scan
+  ui/MainView.java                  — JavaFX view (Document / RAG Chat / Extraction tabs)
+  service/                          — business services
+    DocumentService.java            — PDF import + chunking (single PDF, page-referenced chunks)
+    RagService.java                 — RAG Q&A, prompt building, citations
+    SemanticSearchService.java      — SimpleVectorStore indexing + similarity search
+    ChatService.java                — Groq ChatClient wrapper, API key at runtime
+    EmbeddingService.java           — local ONNX embedding wrapper
+    ExtractionService.java          — structured JSON extraction via LLM
+    SourceReference.java, RagResponse.java, DocumentImportResult.java, DocumentImportException.java
+  model/DocumentChunk.java          — chunk + source metadata (file, page, index)
+  model/extraction/*                — extraction DTOs + category enum
+src/main/resources/
+  application.properties            — chunk size/overlap, Groq base url, model, transformers embeddings
+  style.css                         — JavaFX styling
+src/test/java/org/mql/documentassistant/
+  DocumentServiceTest.java, AiIntegrationTest.java, RagServiceIntegrationTest.java,
+  SemanticSearchServiceIntegrationTest.java, SemanticSearchServiceDemoTest.java,
+  ExtractionServiceIntegrationTest.java
+document-assistant-presentation.pdf — sample PDF for manual testing
+pom.xml                             — Maven build
+README.md                           — user-facing documentation
+```
+
+Install / run / test:
+```powershell
+# Use Java 21
+$env:JAVA_HOME="C:\Program Files\Java\jdk-21.0.8_windows-x64_bin\jdk-21.0.8"
+# Groq API key (free tier: https://console.groq.com/keys)
+$env:GROQ_API_KEY="gsk_..."
+# Compile
+mvn clean compile
+# Run tests (Groq LLM tests need GROQ_API_KEY set)
+mvn test
+# Package
+mvn package
+# Run the desktop app
+mvn exec:java
+```
+Secrets: only `GROQ_API_KEY` in environment variables. Never commit `.env`.
+
+## 3. Architecture summary — how a question is answered
+
+```
+JavaFX UI (MainView)
+  -> RagService.answer(question)
+       -> SemanticSearchService.search(question, topK=3)
+            -> SimpleVectorStore similarity search (local ONNX embeddings)
+       -> buildContext(results)  [document name, page, chunk text]
+       -> ChatService.getChatClient().prompt().user(systemPrompt + context + question).call()
+       -> Groq Cloud API (llama-3.3-70b-versatile)
+  -> RagResponse(answer, sources, context)  [sources from chunk metadata]
+```
+
+Ingestion path (single PDF today):
+`DocumentService.importPdf(file)` → PDFBox page text → overlapping character chunks → `DocumentChunk` (content, sourceFilename, pageNumber, chunkIndex) → `DocumentImportResult` → `SemanticSearchService.indexDocuments(chunks)` → `SimpleVectorStore`.
+
+Business code currently depends on the concrete `DocumentService` (PDFBox) directly — to be refactored behind a `DocumentLoader` abstraction (T1).
+
+## 4. Conventions
+
+- Language: Java 21. Code, comments, commit messages in English.
+- SOLID: small focused classes, single responsibility, Open/Closed (extension via new classes, not modification), Dependency Inversion (depend on interfaces), Interface Segregation.
+- Dependency injection: constructor injection; Spring `@Service`/`@Component`/`@Configuration`; business logic never instantiates concrete implementations directly.
+- One task = one prompt = one commit. Conventional Commits: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`.
+- Tests: JUnit 5. Every new class gets unit tests. Tests must not require network/Groq unless explicitly integration tests guarded by `GROQ_API_KEY`.
+- Secrets only in environment variables (`GROQ_API_KEY`). Never commit `.env` or keys.
+- Error handling: explicit, typed exceptions mapped to user-facing messages / HTTP-style status codes (400, 413, 415, 422).
+- PDF/DOCX text extraction: preserve reading order; page number when available.
+
+## 5. Git rules
+
+- One commit per task, Conventional Commits format.
+- Run tests before every commit.
+- Update AGENTS.md checklist + handoff notes in the same commit as the task.
+- Never commit unless explicitly asked (except WIP on token exhaustion).
+
+## 6. Roadmap / Progress
+
+- [ ] T1 Document loader abstraction (refactor PDF)
+- [ ] T2 DOCX support
+- [ ] T3 File type validation and error handling
+- [ ] T4 Document model and multi-document storage
+- [ ] T5 Multi-upload endpoint/UI
+- [ ] T6 Per-document chunking with source metadata
+- [ ] T7 Retrieval across multiple documents (respect Groq token/rate limits)
+- [ ] T8 Answers with source citations
+- [ ] T9 Document management (list, select, delete)
+- [ ] T10 Tests, README update, final cleanup
+
+## Handoff notes
+
+Empty. The agent writes here after each task: what was done, what is next, known issues.

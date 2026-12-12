@@ -112,7 +112,7 @@ Business code currently depends on the concrete `DocumentService` (PDFBox) direc
 - [x] T1 Document loader abstraction (refactor PDF)
 - [x] T2 DOCX support
 - [x] T3 File type validation and error handling
-- [ ] T4 Document model and multi-document storage
+- [x] T4 Document model and multi-document storage
 - [ ] T5 Multi-upload endpoint/UI
 - [ ] T6 Per-document chunking with source metadata
 - [ ] T7 Retrieval across multiple documents (respect Groq token/rate limits)
@@ -136,5 +136,9 @@ Business code currently depends on the concrete `DocumentService` (PDFBox) direc
 - Done: Introduced `DocumentException` base (status code + user-facing message), refactored `DocumentImportException` to extend it (400), and added `UnsupportedFileTypeException` (415), `FileTooLargeException` (413), `EmptyDocumentException` (422, extends DocumentImportException), `CorruptedFileException` (400). Implemented `DocumentValidator` checking extension AND content type (magic bytes: %PDF / PK ZIP), configurable max file size (default 10 MB) and max files per upload (default 5). Wired validator into `DocumentService.importPdf`; loaders now throw `EmptyDocumentException` when no extractable text. Added `document.max-file-size`, `document.max-files`, `document.allowed-types` to application.properties.
 - Tests: new `DocumentValidatorTest` (12 tests) covering valid pdf/docx, case-insensitive extensions, unsupported extension, content-type mismatch, oversized file, empty file, missing file, null file, too many files, up-to-max files, and per-file list validation; updated `DocumentServiceTest` to expect the specific new exception types.
 - Verified: `mvn test` → 42 run, 0 failures, 0 errors, 7 skipped (Groq-gated).
-- Next: T4 document model and multi-document storage (Document model, InMemoryDocumentRepository, DocumentService, replace single current-PDF state).
-- Known issue: none.
+
+**T4 (done): Document model and multi-document storage.**
+- Done: Created `Document` model (id UUID, filename, type, text, size, uploadedAt), `DocumentRepository` interface, `InMemoryDocumentRepository` implementation (ConcurrentHashMap). Renamed existing `DocumentService` (import/chunking) to `DocumentIngestionService` and created a new CRUD `DocumentService` (add/get/list/remove/findByFilename) depending on `DocumentRepository`. Wired both into Spring; `MainView`/`DocumentAssistantApp` now use `DocumentIngestionService` for import.
+- Tests: new `DocumentIngestionServiceTest` (ingestion, renamed from DocumentServiceTest), new `DocumentServiceTest` (CRUD over InMemoryDocumentRepository). Verified: `mvn test` → 50 run, 0 failures, 0 errors, 7 skipped (Groq-gated).
+- Next: T5 multi-file upload (validate each, load via registry, store per-file result).
+- Known issue: `MainView` still tracks a single "importedDocumentText"/"documentIndexed" flag — full multi-doc UI selection comes in T5/T9.

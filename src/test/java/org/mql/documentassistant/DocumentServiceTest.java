@@ -1,143 +1,95 @@
 package org.mql.documentassistant;
 
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.pdmodel.PDPage;
-import org.apache.pdfbox.pdmodel.PDPageContentStream;
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
-import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.mql.documentassistant.service.DocumentImportResult;
+import org.mql.documentassistant.model.Document;
 import org.mql.documentassistant.service.DocumentService;
-import org.mql.documentassistant.service.DefaultDocumentLoaderRegistry;
-import org.mql.documentassistant.service.DocumentValidator;
-import org.mql.documentassistant.service.CorruptedFileException;
-import org.mql.documentassistant.service.UnsupportedFileTypeException;
-import org.mql.documentassistant.service.PdfDocumentLoader;
+import org.mql.documentassistant.service.InMemoryDocumentRepository;
 
-import java.io.File;
-import java.io.IOException;
-import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Tests for PDF extraction and chunking using a programmatically created sample PDF.
+ * Unit tests for the CRUD {@link DocumentService} backed by
+ * {@link InMemoryDocumentRepository}.
  */
 class DocumentServiceTest {
 
-    @TempDir
-    Path tempDir;
-
-    private File createSamplePdf(String filename, String... pageTexts) throws IOException {
-        File pdf = tempDir.resolve(filename).toFile();
-        try (PDDocument document = new PDDocument()) {
-            for (String text : pageTexts) {
-                PDPage page = new PDPage();
-                document.addPage(page);
-                try (PDPageContentStream stream = new PDPageContentStream(document, page)) {
-                stream.beginText();
-                PDType1Font font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
-                stream.setFont(font, 12);
-                    stream.newLineAtOffset(50, 700);
-                    stream.showText(text);
-                    stream.endText();
-                }
-            }
-            document.save(pdf);
-        }
-        return pdf;
+    private DocumentService service() {
+        return new DocumentService(new InMemoryDocumentRepository());
     }
 
     @Test
-    void importsValidPdfAndProducesChunks() throws IOException {
-        File pdf = createSamplePdf("sample.pdf",
-                "Page one content about artificial intelligence and machine learning. ",
-                "Page two content about retrieval augmented generation and vector stores. ");
+    void addAssignsIdWhenMissing() {
+        Document document = new Document(null, "a.pdf", "pdf", "text", 4, Instant.now());
+        Document stored = service().add(document);
 
-        DocumentService service = new DocumentService(
-                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), new DocumentValidator(10485760, 5), 100, 20);
-        DocumentImportResult result = service.importPdf(pdf);
-
-        assertEquals("sample.pdf", result.getFilename());
-        assertEquals(2, result.getPageCount());
-        assertTrue(result.getTextLength() > 0);
-        assertTrue(result.getChunkCount() > 0);
-
-        System.out.println("Filename: " + result.getFilename());
-        System.out.println("Pages: " + result.getPageCount());
-        System.out.println("Text length: " + result.getTextLength());
-        System.out.println("Chunks: " + result.getChunkCount());
-        System.out.println("Sample chunk: " + result.getChunks().get(0));
+        assertNotNull(stored.id());
+        assertEquals("a.pdf", stored.filename());
+        assertEquals("pdf", stored.type());
+        assertEquals("text", stored.text());
     }
 
     @Test
-    void chunksPreservePageReferences() throws IOException {
-        File pdf = createSamplePdf("pages.pdf",
-                "Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega. ",
-                "Alpha two beta two gamma two delta two epsilon two zeta two eta two theta two iota two kappa two lambda two. ");
+    void addKeepsProvidedId() {
+        UUID id = UUID.randomUUID();
+        Document document = new Document(id, "a.pdf", "pdf", "text", 4, Instant.now());
+        Document stored = service().add(document);
 
-        DocumentService service = new DocumentService(
-                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), new DocumentValidator(10485760, 5), 80, 10);
-        DocumentImportResult result = service.importPdf(pdf);
-
-        List<org.mql.documentassistant.model.DocumentChunk> chunks = result.getChunks();
-        assertTrue(chunks.size() >= 2, "Expected at least 2 chunks, got " + chunks.size());
-
-        boolean hasPage1 = chunks.stream().anyMatch(c -> c.getPageNumber() == 1);
-        boolean hasPage2 = chunks.stream().anyMatch(c -> c.getPageNumber() == 2);
-        assertTrue(hasPage1, "Expected at least one chunk from page 1");
-        assertTrue(hasPage2, "Expected at least one chunk from page 2");
-
-        // All chunks should reference the correct filename
-        chunks.forEach(c -> assertEquals("pages.pdf", c.getSourceFilename()));
-
-        // Chunk indices should be sequential
-        for (int i = 0; i < chunks.size(); i++) {
-            assertEquals(i, chunks.get(i).getChunkIndex());
-        }
-
-        System.out.println("Chunks with page references:");
-        chunks.forEach(c -> System.out.println("  " + c));
+        assertEquals(id, stored.id());
     }
 
     @Test
-    void rejectsNonPdfFile() throws IOException {
-        File notPdf = tempDir.resolve("document.txt").toFile();
-        java.nio.file.Files.writeString(notPdf.toPath(), "not a pdf");
+    void getReturnsStoredDocument() {
+        DocumentService service = service();
+        Document stored = service.add(new Document(null, "a.pdf", "pdf", "text", 4, Instant.now()));
 
-        DocumentService service = new DocumentService(
-                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), new DocumentValidator(10485760, 5), 1000, 150);
-        assertThrows(UnsupportedFileTypeException.class, () -> service.importPdf(notPdf));
+        assertEquals(stored, service.get(stored.id()).orElseThrow());
+        assertEquals("text", service.get(stored.id()).get().text());
     }
 
     @Test
-    void rejectsMissingFile() {
-        DocumentService service = new DocumentService(
-                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), new DocumentValidator(10485760, 5), 1000, 150);
-        File missing = tempDir.resolve("missing.pdf").toFile();
-        assertThrows(CorruptedFileException.class, () -> service.importPdf(missing));
+    void getReturnsEmptyForUnknownId() {
+        assertTrue(service().get(UUID.randomUUID()).isEmpty());
     }
 
     @Test
-    void overlappingChunksShareContent() throws IOException {
-        StringBuilder longText = new StringBuilder();
-        for (int i = 0; i < 50; i++) {
-            longText.append("word").append(i).append(" ");
-        }
-        File pdf = createSamplePdf("overlap.pdf", longText.toString());
+    void listReturnsAllDocuments() {
+        DocumentService service = service();
+        service.add(new Document(null, "a.pdf", "pdf", "text a", 7, Instant.now()));
+        service.add(new Document(null, "b.docx", "docx", "text b", 7, Instant.now()));
 
-        DocumentService service = new DocumentService(
-                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), new DocumentValidator(10485760, 5), 100, 30);
-        DocumentImportResult result = service.importPdf(pdf);
+        List<Document> docs = service.list();
+        assertEquals(2, docs.size());
+    }
 
-        List<org.mql.documentassistant.model.DocumentChunk> chunks = result.getChunks();
-        assertTrue(chunks.size() >= 2, "Expected overlapping chunks, got " + chunks.size());
+    @Test
+    void findByFilenameReturnsDocument() {
+        DocumentService service = service();
+        service.add(new Document(null, "a.pdf", "pdf", "text a", 7, Instant.now()));
 
-        // Verify chunk content is non-empty
-        chunks.forEach(c -> assertFalse(c.getContent().trim().isEmpty()));
+        assertTrue(service.findByFilename("a.pdf").isPresent());
+        assertTrue(service.findByFilename("missing.pdf").isEmpty());
+    }
 
-        System.out.println("Overlap test: " + chunks.size() + " chunks from single page");
+    @Test
+    void removeDeletesDocument() {
+        DocumentService service = service();
+        Document stored = service.add(new Document(null, "a.pdf", "pdf", "text", 4, Instant.now()));
+
+        assertTrue(service.remove(stored.id()));
+        assertTrue(service.get(stored.id()).isEmpty());
+        assertFalse(service.remove(stored.id()));
+    }
+
+    @Test
+    void sizeComputedFromText() {
+        Document document = new Document(null, "a.pdf", "pdf", "abcd", 0, null);
+        Document stored = service().add(document);
+
+        assertEquals(4, stored.size());
+        assertNotNull(stored.uploadedAt());
     }
 }

@@ -23,7 +23,7 @@ import java.util.concurrent.Executors;
  */
 public class MainView extends BorderPane {
 
-    private final DocumentService documentService;
+    private final DocumentIngestionService documentService;
     private final RagService ragService;
     private final ExtractionService extractionService;
     private final SemanticSearchService semanticSearchService;
@@ -60,7 +60,7 @@ public class MainView extends BorderPane {
     private final TextArea extractionJsonArea = new TextArea();
     private final ProgressIndicator extractionProgress = new ProgressIndicator();
 
-    public MainView(DocumentService documentService, RagService ragService,
+    public MainView(DocumentIngestionService documentService, RagService ragService,
                     ExtractionService extractionService, SemanticSearchService semanticSearchService,
                     ChatService chatService) {
         this.documentService = documentService;

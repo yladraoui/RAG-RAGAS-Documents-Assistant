@@ -2,6 +2,7 @@ package org.mql.documentassistant.ui;
 
 import org.mql.documentassistant.config.AppConfig;
 import org.mql.documentassistant.service.ChatService;
+import org.mql.documentassistant.service.DocumentIngestionService;
 import org.mql.documentassistant.service.DocumentService;
 import org.mql.documentassistant.service.RagService;
 import org.mql.documentassistant.service.ExtractionService;
@@ -32,7 +33,7 @@ public class DocumentAssistantApp extends Application {
 
     @Override
     public void start(Stage primaryStage) {
-        DocumentService documentService = springContext.getBean(DocumentService.class);
+        DocumentIngestionService documentService = springContext.getBean(DocumentIngestionService.class);
         RagService ragService = springContext.getBean(RagService.class);
         ExtractionService extractionService = springContext.getBean(ExtractionService.class);
         SemanticSearchService semanticSearchService = springContext.getBean(SemanticSearchService.class);

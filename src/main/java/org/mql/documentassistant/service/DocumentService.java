@@ -1,141 +1,61 @@
 package org.mql.documentassistant.service;
 
-import org.mql.documentassistant.model.DocumentChunk;
-import org.springframework.beans.factory.annotation.Value;
+import org.mql.documentassistant.model.Document;
 import org.springframework.stereotype.Service;
 
-import java.io.File;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
- * Service responsible for importing a document and dividing its text into
- * overlapping chunks while preserving page references.
+ * Document management service: add, get, list and remove documents.
  *
- * <p>Delegates document reading to a {@link DocumentLoaderRegistry} (the
- * abstraction) and validation to {@link DocumentValidator}; it never instantiates
- * a concrete loader directly.
+ * <p>Depends on the {@link DocumentRepository} abstraction, so a database-backed
+ * repository can replace the in-memory one without changing this service or any
+ * caller (Dependency Inversion).
  */
 @Service
 public class DocumentService {
 
-    private final DocumentLoaderRegistry loaderRegistry;
-    private final DocumentValidator validator;
-    private final int chunkSize;
-    private final int chunkOverlap;
+    private final DocumentRepository repository;
 
-    public DocumentService(DocumentLoaderRegistry loaderRegistry,
-                           DocumentValidator validator,
-                           @Value("${document.chunk-size:1000}") int chunkSize,
-                           @Value("${document.chunk-overlap:150}") int chunkOverlap) {
-        this.loaderRegistry = loaderRegistry;
-        this.validator = validator;
-        this.chunkSize = chunkSize;
-        this.chunkOverlap = chunkOverlap;
+    public DocumentService(DocumentRepository repository) {
+        this.repository = repository;
     }
 
     /**
-     * Imports a document file, extracts its text through the configured document
-     * loader, and produces overlapping chunks with metadata (source filename,
-     * page number, chunk index).
-     *
-     * @param file the file to import
-     * @return a DocumentImportResult containing filename, page count, text length,
-     *         and the list of chunks
-     * @throws DocumentException one of the typed validation/import exceptions
+     * Stores a document and returns it (with an assigned id if none was given).
      */
-    public DocumentImportResult importPdf(File file) {
-        if (file == null || !file.exists()) {
-            throw new CorruptedFileException(
-                    "File not found: " + (file == null ? "null" : file.getPath()));
-        }
-
-        String extension = extensionOf(file);
-        if (!"pdf".equalsIgnoreCase(extension)) {
-            throw new UnsupportedFileTypeException("File is not a PDF: " + file.getName());
-        }
-
-        // Size, content-type and emptiness validation (T3).
-        validator.validate(file);
-
-        try {
-            LoadedDocument loaded = loaderRegistry.load(file);
-
-            List<DocumentChunk> chunks = new ArrayList<>();
-            int globalChunkIndex = 0;
-
-            List<String> pages = loaded.pages();
-            if (!pages.isEmpty()) {
-                for (int pageIndex = 0; pageIndex < pages.size(); pageIndex++) {
-                    int pageNumber = pageIndex + 1;
-                    for (String chunkText : chunkText(pages.get(pageIndex))) {
-                        chunks.add(new DocumentChunk(
-                                chunkText, loaded.filename(), pageNumber, globalChunkIndex));
-                        globalChunkIndex++;
-                    }
-                }
-            } else {
-                // Fallback: treat the whole text as a single page when per-page text
-                // is not available.
-                for (String chunkText : chunkText(loaded.text())) {
-                    chunks.add(new DocumentChunk(
-                            chunkText, loaded.filename(), 1, globalChunkIndex));
-                    globalChunkIndex++;
-                }
-            }
-
-            if (chunks.isEmpty()) {
-                throw new DocumentImportException(
-                        "Document contains no extractable text: " + loaded.filename());
-            }
-
-            return new DocumentImportResult(
-                    loaded.filename(),
-                    loaded.pageCount() == null ? 0 : loaded.pageCount(),
-                    loaded.text(),
-                    chunks
-            );
-        } catch (DocumentImportException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new DocumentImportException(
-                    "Failed to import file: " + file.getName() + " - " + e.getMessage(), e);
-        }
+    public Document add(Document document) {
+        return repository.add(document);
     }
 
-    private List<String> chunkText(String text) {
-        List<String> chunks = new ArrayList<>();
-        if (text == null || text.trim().isEmpty()) {
-            return chunks;
-        }
-
-        int start = 0;
-        int textLength = text.length();
-        while (start < textLength) {
-            int end = Math.min(start + chunkSize, textLength);
-            chunks.add(text.substring(start, end));
-            if (end >= textLength) {
-                break;
-            }
-            start = end - chunkOverlap;
-            if (start < 0) {
-                start = 0;
-            }
-        }
-        return chunks;
+    /**
+     * Returns the document with the given id, if present.
+     */
+    public Optional<Document> get(UUID id) {
+        return repository.get(id);
     }
 
-    private static String extensionOf(File file) {
-        String name = file.getName();
-        int dot = name.lastIndexOf('.');
-        return dot < 0 ? "" : name.substring(dot + 1);
+    /**
+     * Returns all stored documents.
+     */
+    public List<Document> list() {
+        return repository.list();
     }
 
-    public int getChunkSize() {
-        return chunkSize;
+    /**
+     * Removes the document with the given id.
+     * @return true if a document was removed.
+     */
+    public boolean remove(UUID id) {
+        return repository.remove(id);
     }
 
-    public int getChunkOverlap() {
-        return chunkOverlap;
+    /**
+     * Returns the document with the given filename, if present.
+     */
+    public Optional<Document> findByFilename(String filename) {
+        return repository.findByFilename(filename);
     }
 }

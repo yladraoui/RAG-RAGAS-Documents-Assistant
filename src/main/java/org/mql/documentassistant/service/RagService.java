@@ -2,7 +2,10 @@ package org.mql.documentassistant.service;
 
 import org.springframework.stereotype.Service;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -10,9 +13,10 @@ import java.util.stream.Collectors;
  *
  * Workflow:
  *  1. Receive the user's question.
- *  2. Search the vector store using semantic similarity (top-3).
+ *  2. Retrieve top-K relevant chunks via the Retriever, constrained by a
+ *     character budget so prompts stay within Groq context limits.
  *  3. Construct a contextual prompt from retrieved passages.
- *  4. Send the question + context to the cloud LLM via ChatClient.
+ *  4. Send the question + context to the cloud LLM via ChatClient (with 429 retry).
  *  5. Generate a grounded answer with programmatic citations.
  *
  * The system prompt instructs the LLM to answer only using the supplied
@@ -24,17 +28,46 @@ import java.util.stream.Collectors;
 public class RagService {
 
     private static final int TOP_K = 3;
+    private static final int MAX_CONTEXT_CHARS = 4000;
 
     private final ChatService chatService;
-    private final SemanticSearchService semanticSearchService;
+    private final Retriever retriever;
 
-    public RagService(ChatService chatService, SemanticSearchService semanticSearchService) {
+    public RagService(ChatService chatService, Retriever retriever) {
         this.chatService = chatService;
-        this.semanticSearchService = semanticSearchService;
+        this.retriever = retriever;
     }
 
     /**
-     * Answers a user question using RAG over the indexed document.
+     * Returns the currently selected document ids for scoped retrieval.
+     * When empty or null, all indexed documents are searched.
+     */
+    public Set<UUID> getSelectedDocumentIds() {
+        return selectedDocumentIds == null ? Set.of() : Set.copyOf(selectedDocumentIds);
+    }
+
+    /**
+     * Selects which documents a question applies to. Passing null or an empty
+     * set means all indexed documents are searched.
+     *
+     * @param documentIds the document ids to restrict retrieval to, or null for all
+     */
+    public void selectDocuments(Set<UUID> documentIds) {
+        this.selectedDocumentIds = documentIds == null || documentIds.isEmpty()
+                ? null : new LinkedHashSet<>(documentIds);
+    }
+
+    /**
+     * Selects all indexed documents (clears any scoping).
+     */
+    public void selectAllDocuments() {
+        this.selectedDocumentIds = null;
+    }
+
+    private Set<UUID> selectedDocumentIds;
+
+    /**
+     * Answers a user question using RAG over the indexed documents.
      *
      * @param question the user's natural-language question
      * @return a RagResponse containing the answer, source references, and context
@@ -48,9 +81,9 @@ public class RagService {
             throw new IllegalStateException("Please enter your Groq API key first.");
         }
 
-        // Step 1-3: Retrieve top-k relevant chunks and build context
+        // Step 1-3: Retrieve top-k relevant chunks within char budget and build context
         List<SemanticSearchService.SearchResult> results =
-                semanticSearchService.search(question, TOP_K);
+                retriever.retrieve(question, TOP_K, MAX_CONTEXT_CHARS, selectedDocumentIds);
 
         if (results.isEmpty()) {
             return new RagResponse(
@@ -118,10 +151,7 @@ public class RagService {
                 "\nQUESTION: " + question + "\n\n" +
                 "Answer in plain text based only on the context above:";
 
-        return chatService.getChatClient().prompt()
-                .user(userPrompt)
-                .call()
-                .content();
+        return chatService.sendPrompt(userPrompt);
     }
 
     /**

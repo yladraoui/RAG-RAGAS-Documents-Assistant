@@ -13,12 +13,16 @@ import java.util.concurrent.atomic.AtomicReference;
  * Service managing the Groq OpenAI-compatible ChatClient in memory.
  * Supports setting the Groq API key at runtime from the UI without
  * requiring external environment variables or config files.
+ * <p>
+ * Groq 429 (rate limit) errors are retried with exponential backoff so that
+ * transient rate limiting does not fail user requests outright.
  */
 @Service
 public class ChatService {
 
     private static final String GROQ_BASE_URL = "https://api.groq.com/openai";
     private static final double DEFAULT_TEMPERATURE = 0.1;
+    private static final int MAX_RETRIES = 3;
 
     private final AtomicReference<ChatClient> chatClientRef = new AtomicReference<>();
     private final String model;
@@ -75,15 +79,53 @@ public class ChatService {
 
     /**
      * Sends a prompt to the chat model and returns the generated text.
+     * Groq 429 (rate limit) errors are retried with exponential backoff.
      *
      * @param prompt the user prompt
      * @return the model-generated response
+     * @throws RuntimeException if the request still fails after MAX_RETRIES attempts
      */
     public String sendPrompt(String prompt) {
-        return getChatClient().prompt()
-                .user(prompt)
-                .call()
-                .content();
+        return sendPromptWithRetry(prompt, MAX_RETRIES);
+    }
+
+    private String sendPromptWithRetry(String prompt, int maxRetries) {
+        int attempt = 0;
+        while (true) {
+            try {
+                return getChatClient().prompt()
+                        .user(prompt)
+                        .call()
+                        .content();
+            } catch (Exception e) {
+                attempt++;
+                if (isRateLimitError(e) && attempt <= maxRetries) {
+                    sleepWithBackoff(attempt);
+                    continue;
+                }
+                throw e;
+            }
+        }
+    }
+
+    private boolean isRateLimitError(Exception e) {
+        String message = e.getMessage() != null ? e.getMessage() : "";
+        String cause = e.getCause() != null && e.getCause().getMessage() != null
+                ? e.getCause().getMessage() : "";
+        String combined = (message + " " + cause).toLowerCase();
+        return combined.contains("429")
+                || combined.contains("rate limit")
+                || combined.contains("too many requests");
+    }
+
+    private void sleepWithBackoff(int attempt) {
+        try {
+            long backoffMillis = (long) Math.pow(2, attempt) * 1000;
+            Thread.sleep(backoffMillis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Interrupted during retry backoff", e);
+        }
     }
 
     private boolean isRealKey(String key) {

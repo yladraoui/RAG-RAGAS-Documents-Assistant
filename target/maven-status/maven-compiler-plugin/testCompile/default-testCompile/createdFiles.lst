@@ -1,6 +1,0 @@
-org\mql\documentassistant\DocumentServiceTest.class
-org\mql\documentassistant\ExtractionServiceIntegrationTest.class
-org\mql\documentassistant\RagServiceIntegrationTest.class
-org\mql\documentassistant\AiIntegrationTest.class
-org\mql\documentassistant\SemanticSearchServiceDemoTest.class
-org\mql\documentassistant\SemanticSearchServiceIntegrationTest.class

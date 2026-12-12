@@ -115,10 +115,10 @@ Business code currently depends on the concrete `DocumentService` (PDFBox) direc
 - [x] T4 Document model and multi-document storage
 - [x] T5 Multi-upload endpoint/UI
 - [x] T6 Per-document chunking with source metadata
-- [ ] T7 Retrieval across multiple documents (respect Groq token/rate limits)
-- [ ] T8 Answers with source citations
-- [ ] T9 Document management (list, select, delete)
-- [ ] T10 Tests, README update, final cleanup
+- [x] T7 Retrieval across multiple documents (respect Groq token/rate limits)
+- [x] T8 Answers with source citations
+- [x] T9 Document management (list, select, delete)
+- [x] T10 Tests, README update, final cleanup
 
 ## Handoff notes
 
@@ -152,3 +152,28 @@ Business code currently depends on the concrete `DocumentService` (PDFBox) direc
 - Verified: `mvn test` → 58 run, 0 failures, 0 errors, 7 skipped (Groq-gated).
 - Next: T7 retrieval across documents (Retriever interface, top-K with char/token budget, Groq 429 retry with backoff).
 - Known issue: `MainView` still tracks a single combined `importedDocumentText`; per-document extraction/selection comes in T8/T9.
+
+**T7 (done): Retrieval across documents (Groq limits).**
+- Done: Introduced `Retriever` interface (`retrieve(query, topK, maxContextChars) -> List<SearchResult>`) in `org.mql.documentassistant.service`. `DefaultRetriever` wraps `SemanticSearchService` (semantic similarity via ONNX embeddings) and applies a character budget: chunks are taken in relevance order until adding another would exceed `maxContextChars`. `RagService` now depends on `Retriever` instead of calling `SemanticSearchService.search` directly, with configurable `TOP_K=3` and `MAX_CONTEXT_CHARS=4000`. `ChatService.sendPrompt` retries Groq 429 (rate limit) errors with exponential backoff (2^attempt * 1000ms, max 3 retries); non-rate-limit exceptions propagate unchanged.
+- Tests: new `DefaultRetrieverTest` (8 tests: char budget, first-chunk-always-included, empty results, top-K limit, empty/null query, invalid parameters, multi-chunk budget, metadata preservation) and new `ChatServiceTest` (5 tests: retry-on-429-then-succeed, throw-after-max-retries, no-retry-on-non-429, first-attempt-success, 429 detection).
+- Verified: `mvn test` → 71 run, 0 failures, 0 errors, 7 skipped (Groq-gated).
+- Next: T8 answers with source citations (partially implemented — RagService already builds SourceReference list; formalize tests), T9 document management (list/select/delete UI), T10 tests/README/cleanup.
+- Known issue: `MainView` still tracks a single combined `importedDocumentText` for extraction; per-document extraction/selection comes in T8/T9.
+
+**T8 (done): Answers with source citations.**
+- Done: `RagService` already built `SourceReference` list (filename + page + chunk index + passage) from chunk metadata and returned it in `RagResponse`; system prompt already instructs the LLM to answer only from context and state when information is insufficient. `MainView` already displays sources in the RAG chat section via `formatSources()`.
+- Tests: new `RagServiceTest` (8 tests: sources contain filename/page/chunk/passage, multiple sources, empty results with fallback message, empty question rejection, missing API key rejection, empty-model-answer fallback, toPlainText markdown stripping, context includes source metadata).
+- Verified: `mvn test` → 79 run, 0 failures, 0 errors, 7 skipped (Groq-gated).
+- Next: T9 document management (list/select/delete UI), T10 tests/README/cleanup.
+- Known issue: `MainView` still tracks a single combined `importedDocumentText` for extraction; per-document extraction/selection comes in T9/T10.
+
+**T9 (done): Document management (list, select, delete).**
+- Done: Added document filtering to `SemanticSearchService.search(String, int, Set<UUID>)` — results are filtered by document id when a non-empty set is provided. Updated `Retriever` interface with a 4-arg `retrieve(query, topK, maxContextChars, documentIds)` and `DefaultRetriever` delegates to the filtered search. `RagService` tracks `selectedDocumentIds` with `selectDocuments(Set<UUID>)`, `selectAllDocuments()`, and `getSelectedDocumentIds()` methods; `answer()` passes the selected ids to the retriever (null = all documents). `MainView` gained a document list panel with per-document checkboxes, Select All/Select None buttons, per-document Delete buttons (removes from `DocumentService`, `SemanticSearchService`, and UI), and the list refreshes after import/delete. Selection changes propagate to `RagService` for scoped RAG queries.
+- Tests: new `RagServiceDocumentSelectionTest` (5 tests: scoped retrieval, select all, immutable copy, no selection, empty selection) and 3 new `DefaultRetrieverTest` document-filter tests (filters by doc ids, null doc ids, empty doc ids).
+- Verified: `mvn test` → 87 run, 0 failures, 0 errors, 7 skipped (Groq-gated).
+- Next: T10 tests, README update, final cleanup.
+- Known issue: `MainView` still tracks a single combined `importedDocumentText` for extraction; per-document extraction/selection comes in T10.
+
+**T10 (done): Tests, README update, final cleanup.**
+- Done: Ran full test suite → 87 run, 0 failures, 0 errors, 7 skipped (Groq-gated). Updated README.md with multi-document features (PDF + DOCX, document management, citations), limits table (file size, max files, top-K, context chars, retries), setup (GROQ_API_KEY), usage examples, and full test coverage listing. Created .gitignore to exclude `target/`, `*.class`, IDE files, `.env`. All roadmap tasks T1–T10 complete.
+- Verified: `mvn test` → 87 run, 0 failures, 0 errors, 7 skipped (Groq-gated).

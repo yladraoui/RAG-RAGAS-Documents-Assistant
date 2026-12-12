@@ -14,7 +14,10 @@ import javafx.stage.FileChooser;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -50,6 +53,12 @@ public class MainView extends BorderPane {
     private final Button importButton = new Button("Import Document(s)");
     private final ProgressIndicator importProgress = new ProgressIndicator();
 
+    // Document management controls (T9)
+    private final Set<UUID> selectedDocumentIds = new LinkedHashSet<>();
+    private final VBox documentListContainer = new VBox(6);
+    private final Button selectAllButton = new Button("Select All");
+    private final Button selectNoneButton = new Button("Select None");
+
     // RAG chat section controls
     private final TextArea questionField = new TextArea();
     private final Button sendButton = new Button("Send");
@@ -78,6 +87,7 @@ public class MainView extends BorderPane {
         buildLayout();
         setupEventHandlers();
         updateUiState();
+        refreshDocumentList();
     }
 
     private void initializeControls() {
@@ -170,7 +180,27 @@ public class MainView extends BorderPane {
         importBox.setAlignment(Pos.CENTER_LEFT);
         importBox.getChildren().addAll(importButton, importProgress, new Label("Chunk size: 1000 chars, overlap: 150"));
 
-        section.getChildren().addAll(title, infoGrid, importBox, new Separator());
+        section.getChildren().addAll(title, infoGrid, importBox, createDocumentListSection(), new Separator());
+        return section;
+    }
+
+    private VBox createDocumentListSection() {
+        VBox section = new VBox(8);
+        section.getStyleClass().add("section");
+        section.setPadding(new Insets(16));
+
+        Label title = new Label("Imported Documents");
+        title.getStyleClass().add("section-title");
+
+        HBox selectBox = new HBox(8);
+        selectBox.setAlignment(Pos.CENTER_LEFT);
+        selectAllButton.getStyleClass().add("primary-button");
+        selectNoneButton.getStyleClass().add("primary-button");
+        selectBox.getChildren().addAll(new Label("Selection:"), selectAllButton, selectNoneButton);
+
+        documentListContainer.getStyleClass().add("document-list");
+
+        section.getChildren().addAll(title, selectBox, documentListContainer);
         return section;
     }
 
@@ -253,6 +283,8 @@ public class MainView extends BorderPane {
         importButton.setOnAction(e -> importFiles());
         sendButton.setOnAction(e -> askQuestion());
         extractButton.setOnAction(e -> extractInformation());
+        selectAllButton.setOnAction(e -> selectAllDocuments());
+        selectNoneButton.setOnAction(e -> selectNoDocuments());
     }
 
     private void applyGroqApiKey() {
@@ -299,7 +331,12 @@ public class MainView extends BorderPane {
                                     result.getFilename(), type,
                                     result.getPageCount(), result.getText());
                     document = documentService.add(document);
-                    semanticSearchService.indexDocuments(result.getChunks());
+                    final UUID documentId = document.id();
+                    List<DocumentChunk> chunksWithId = result.getChunks().stream()
+                            .map(c -> c.assignedTo(documentId))
+                            .toList();
+                    documentService.storeChunks(documentId, chunksWithId);
+                    semanticSearchService.indexDocuments(chunksWithId);
 
                     documents.add(document);
                     importedDocumentText = (importedDocumentText == null ? ""
@@ -347,6 +384,8 @@ public class MainView extends BorderPane {
                 sendButton.setDisable(!documentIndexed);
                 extractButton.setDisable(!documentIndexed);
                 categoryCombo.setDisable(!documentIndexed);
+
+                refreshDocumentList();
 
                 showInfo("Import Complete", summary.toString());
             });
@@ -504,6 +543,97 @@ public class MainView extends BorderPane {
         sendButton.setDisable(!documentIndexed);
         extractButton.setDisable(!documentIndexed);
         categoryCombo.setDisable(!documentIndexed);
+    }
+
+    private void selectAllDocuments() {
+        selectedDocumentIds.clear();
+        for (Document doc : documents) {
+            selectedDocumentIds.add(doc.id());
+        }
+        ragService.selectDocuments(selectedDocumentIds.isEmpty() ? null : selectedDocumentIds);
+        refreshDocumentList();
+    }
+
+    private void selectNoDocuments() {
+        selectedDocumentIds.clear();
+        ragService.selectDocuments(null);
+        refreshDocumentList();
+    }
+
+    private void refreshDocumentList() {
+        documentListContainer.getChildren().clear();
+        if (documents.isEmpty()) {
+            documentListContainer.getChildren().add(new Label("No documents imported."));
+            return;
+        }
+        for (Document doc : documents) {
+            documentListContainer.getChildren().add(createDocumentRow(doc));
+        }
+    }
+
+    private HBox createDocumentRow(Document doc) {
+        HBox row = new HBox(8);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setPadding(new Insets(4, 8, 4, 8));
+        row.setStyle("-fx-background-color: #f9f9f9; -fx-border-color: #e0e0e0; -fx-border-width: 1;");
+
+        CheckBox checkBox = new CheckBox();
+        checkBox.setSelected(selectedDocumentIds.contains(doc.id()));
+        checkBox.setOnAction(e -> {
+            if (checkBox.isSelected()) {
+                selectedDocumentIds.add(doc.id());
+            } else {
+                selectedDocumentIds.remove(doc.id());
+            }
+            ragService.selectDocuments(selectedDocumentIds.isEmpty() ? null : selectedDocumentIds);
+        });
+
+        Label infoLabel = new Label(
+                doc.filename() + " (" + doc.type() + ") - "
+                        + (doc.text() == null ? 0 : 1) + " page(s)"
+        );
+
+        Button deleteButton = new Button("Delete");
+        deleteButton.setOnAction(e -> deleteDocument(doc));
+
+        HBox.setHgrow(infoLabel, Priority.ALWAYS);
+        row.getChildren().addAll(checkBox, infoLabel, deleteButton);
+        return row;
+    }
+
+    private void deleteDocument(Document doc) {
+        UUID docId = doc.id();
+        executor.submit(() -> {
+            try {
+                semanticSearchService.removeDocumentChunks(docId);
+                documentService.remove(docId);
+
+                Platform.runLater(() -> {
+                    documents.remove(doc);
+                    selectedDocumentIds.remove(docId);
+                    ragService.selectDocuments(selectedDocumentIds.isEmpty() ? null : selectedDocumentIds);
+                    refreshDocumentList();
+
+                    documentIndexed = !documents.isEmpty();
+                    updateUiState();
+
+                    pagesLabel.setText("Pages: " + documents.stream()
+                            .mapToInt(d -> d.text() == null ? 0 : 1).sum());
+                    filenameLabel.setText(documents.isEmpty()
+                            ? "No document imported"
+                            : documents.size() + " document(s) imported");
+                    statusLabel.setText(documentIndexed
+                            ? "Status: Indexed (" + documents.size() + " document(s))"
+                            : "Status: Ready");
+
+                    showInfo("Document Deleted", "Deleted: " + doc.filename());
+                });
+            } catch (Exception ex) {
+                Platform.runLater(() -> {
+                    showError("Delete Failed", "Could not delete document: " + ex.getMessage());
+                });
+            }
+        });
     }
 
     private void showInfo(String title, String message) {

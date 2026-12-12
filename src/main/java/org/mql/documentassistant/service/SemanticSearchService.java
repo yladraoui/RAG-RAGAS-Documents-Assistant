@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
@@ -97,6 +98,20 @@ public class SemanticSearchService {
      * @return a list of search results, ordered by relevance
      */
     public synchronized List<SearchResult> search(String query, int topK) {
+        return search(query, topK, null);
+    }
+
+    /**
+     * Performs a semantic similarity search for the given query, optionally
+     * restricted to a set of document ids. When {@code documentIds} is null or
+     * empty, all indexed documents are searched.
+     *
+     * @param query         the natural-language query
+     * @param topK          the number of most relevant chunks to retrieve
+     * @param documentIds   optional set of document ids to restrict the search to
+     * @return a list of search results, ordered by relevance
+     */
+    public synchronized List<SearchResult> search(String query, int topK, Set<UUID> documentIds) {
         if (indexedDocumentIds.isEmpty()) {
             return List.of();
         }
@@ -121,6 +136,8 @@ public class SemanticSearchService {
                         toUuid(doc.getMetadata().get("documentId")),
                         doc.getScore() != null ? doc.getScore() : 0.0
                 ))
+                .filter(result -> documentIds == null || documentIds.isEmpty()
+                        || result.documentId() != null && documentIds.contains(result.documentId()))
                 .collect(Collectors.toList());
     }
 

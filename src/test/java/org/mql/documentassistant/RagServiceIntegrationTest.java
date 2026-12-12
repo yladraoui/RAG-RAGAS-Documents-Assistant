@@ -12,6 +12,8 @@ import org.mql.documentassistant.model.DocumentChunk;
 import org.mql.documentassistant.service.ChatService;
 import org.mql.documentassistant.service.DocumentImportResult;
 import org.mql.documentassistant.service.DocumentService;
+import org.mql.documentassistant.service.DefaultDocumentLoaderRegistry;
+import org.mql.documentassistant.service.PdfDocumentLoader;
 import org.mql.documentassistant.service.RagResponse;
 import org.mql.documentassistant.service.RagService;
 import org.mql.documentassistant.service.SemanticSearchService;
@@ -90,7 +92,8 @@ class RagServiceIntegrationTest {
                         + "Expense reports must be approved by the department manager before payment. ");
 
         // Extract, chunk, and index
-        DocumentService documentService = new DocumentService(200, 30);
+        DocumentService documentService = new DocumentService(
+                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), 200, 30);
         DocumentImportResult result = documentService.importPdf(pdf);
         assertEquals(3, result.getPageCount());
         assertTrue(result.getChunkCount() > 0);
@@ -158,7 +161,8 @@ class RagServiceIntegrationTest {
                 "The company was founded in 2010. "
                         + "It specializes in software development. ");
 
-        DocumentService documentService = new DocumentService(200, 30);
+        DocumentService documentService = new DocumentService(
+                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), 200, 30);
         DocumentImportResult result = documentService.importPdf(pdf);
         semanticSearchService.indexDocuments(result.getChunks());
 

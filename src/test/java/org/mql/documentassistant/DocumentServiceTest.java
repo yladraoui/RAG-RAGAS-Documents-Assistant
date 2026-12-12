@@ -10,6 +10,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mql.documentassistant.service.DocumentImportException;
 import org.mql.documentassistant.service.DocumentImportResult;
 import org.mql.documentassistant.service.DocumentService;
+import org.mql.documentassistant.service.DefaultDocumentLoaderRegistry;
+import org.mql.documentassistant.service.PdfDocumentLoader;
 
 import java.io.File;
 import java.io.IOException;
@@ -52,7 +54,8 @@ class DocumentServiceTest {
                 "Page one content about artificial intelligence and machine learning. ",
                 "Page two content about retrieval augmented generation and vector stores. ");
 
-        DocumentService service = new DocumentService(100, 20);
+        DocumentService service = new DocumentService(
+                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), 100, 20);
         DocumentImportResult result = service.importPdf(pdf);
 
         assertEquals("sample.pdf", result.getFilename());
@@ -73,7 +76,8 @@ class DocumentServiceTest {
                 "Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega. ",
                 "Alpha two beta two gamma two delta two epsilon two zeta two eta two theta two iota two kappa two lambda two. ");
 
-        DocumentService service = new DocumentService(80, 10);
+        DocumentService service = new DocumentService(
+                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), 80, 10);
         DocumentImportResult result = service.importPdf(pdf);
 
         List<org.mql.documentassistant.model.DocumentChunk> chunks = result.getChunks();
@@ -101,13 +105,15 @@ class DocumentServiceTest {
         File notPdf = tempDir.resolve("document.txt").toFile();
         java.nio.file.Files.writeString(notPdf.toPath(), "not a pdf");
 
-        DocumentService service = new DocumentService(1000, 150);
+        DocumentService service = new DocumentService(
+                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), 1000, 150);
         assertThrows(DocumentImportException.class, () -> service.importPdf(notPdf));
     }
 
     @Test
     void rejectsMissingFile() {
-        DocumentService service = new DocumentService(1000, 150);
+        DocumentService service = new DocumentService(
+                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), 1000, 150);
         File missing = tempDir.resolve("missing.pdf").toFile();
         assertThrows(DocumentImportException.class, () -> service.importPdf(missing));
     }
@@ -120,7 +126,8 @@ class DocumentServiceTest {
         }
         File pdf = createSamplePdf("overlap.pdf", longText.toString());
 
-        DocumentService service = new DocumentService(100, 30);
+        DocumentService service = new DocumentService(
+                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), 100, 30);
         DocumentImportResult result = service.importPdf(pdf);
 
         List<org.mql.documentassistant.model.DocumentChunk> chunks = result.getChunks();

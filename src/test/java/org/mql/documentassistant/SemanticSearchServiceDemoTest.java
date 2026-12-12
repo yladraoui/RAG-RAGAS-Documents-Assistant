@@ -10,6 +10,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mql.documentassistant.model.DocumentChunk;
 import org.mql.documentassistant.service.DocumentImportResult;
 import org.mql.documentassistant.service.DocumentService;
+import org.mql.documentassistant.service.DefaultDocumentLoaderRegistry;
+import org.mql.documentassistant.service.PdfDocumentLoader;
 import org.mql.documentassistant.service.SemanticSearchService;
 import org.springframework.ai.embedding.EmbeddingModel;
 
@@ -63,7 +65,8 @@ class SemanticSearchServiceDemoTest {
                         + "Pre-trained models can be fine-tuned for specific domain tasks. ");
 
         // 1. Extract and chunk the document
-        DocumentService documentService = new DocumentService(200, 30);
+        DocumentService documentService = new DocumentService(
+                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), 200, 30);
         DocumentImportResult result = documentService.importPdf(pdf);
 
         assertEquals("research.pdf", result.getFilename());

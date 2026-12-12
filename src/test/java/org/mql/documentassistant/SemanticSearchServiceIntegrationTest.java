@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mql.documentassistant.service.DocumentImportResult;
 import org.mql.documentassistant.service.DocumentService;
+import org.mql.documentassistant.service.DefaultDocumentLoaderRegistry;
+import org.mql.documentassistant.service.PdfDocumentLoader;
 import org.mql.documentassistant.service.SemanticSearchService;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -74,7 +76,8 @@ class SemanticSearchServiceIntegrationTest {
                         + "Relevant document chunks are retrieved before asking the LLM. "
                         + "This reduces hallucinations and provides source citations. ");
 
-        DocumentService documentService = new DocumentService(150, 20);
+        DocumentService documentService = new DocumentService(
+                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), 150, 20);
         DocumentImportResult result = documentService.importPdf(pdf);
 
         assertEquals("manual.pdf", result.getFilename());

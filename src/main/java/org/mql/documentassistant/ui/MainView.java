@@ -92,8 +92,9 @@ public class MainView extends BorderPane {
 
     private void initializeControls() {
         groqApiKeyField.setPromptText("Paste gsk_... key here");
+        groqApiKeyField.getStyleClass().add("password-field");
         applyApiKeyButton.getStyleClass().add("primary-button");
-        apiKeyStatusLabel.setStyle("-fx-text-fill: #7f8c8d;");
+        apiKeyStatusLabel.getStyleClass().add("status-label");
 
         importButton.getStyleClass().add("primary-button");
         sendButton.getStyleClass().add("primary-button");
@@ -102,32 +103,37 @@ public class MainView extends BorderPane {
         sendButton.setDisable(true);
         extractButton.setDisable(true);
 
+        questionField.getStyleClass().add("text-area");
         questionField.setPromptText("Type your question about the document...");
         questionField.setPrefRowCount(3);
         questionField.setWrapText(true);
 
+        answerArea.getStyleClass().add("text-area");
         answerArea.setEditable(false);
         answerArea.setWrapText(true);
         answerArea.setPrefRowCount(8);
 
+        sourcesArea.getStyleClass().add("text-area");
         sourcesArea.setEditable(false);
         sourcesArea.setWrapText(true);
         sourcesArea.setPrefRowCount(6);
-        sourcesArea.setStyle("-fx-control-inner-background: #f5f5f5;");
 
+        extractionResultArea.getStyleClass().add("text-area");
         extractionResultArea.setEditable(false);
         extractionResultArea.setWrapText(true);
         extractionResultArea.setPrefRowCount(10);
 
+        extractionJsonArea.getStyleClass().add("text-area");
         extractionJsonArea.setEditable(false);
         extractionJsonArea.setWrapText(true);
         extractionJsonArea.setPrefRowCount(10);
-        extractionJsonArea.setStyle("-fx-font-family: monospace; -fx-font-size: 11px; -fx-control-inner-background: #fafafa;");
+        extractionJsonArea.getStyleClass().add("mono-text-area");
 
         importProgress.setVisible(false);
         ragProgress.setVisible(false);
         extractionProgress.setVisible(false);
 
+        categoryCombo.getStyleClass().add("combo-box-base");
         categoryCombo.getItems().addAll(ExtractionCategory.values());
         categoryCombo.setValue(ExtractionCategory.KEY_CONCEPTS);
         categoryCombo.setDisable(true);
@@ -137,15 +143,24 @@ public class MainView extends BorderPane {
         getStyleClass().add("main-view");
 
         VBox topContainer = new VBox(createApiKeyBar(), createDocumentSection());
-        setTop(topContainer);
-        setCenter(createTabs());
+        TabPane tabs = createTabs();
+        VBox content = new VBox(topContainer, tabs);
+        VBox.setVgrow(tabs, Priority.ALWAYS);
+
+        ScrollPane scrollPane = new ScrollPane(content);
+        scrollPane.setFitToWidth(true);
+        scrollPane.setFitToHeight(false);
+        scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+
+        setCenter(scrollPane);
     }
 
     private HBox createApiKeyBar() {
         HBox bar = new HBox(8);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.setPadding(new Insets(8, 16, 8, 16));
-        bar.setStyle("-fx-background-color: #f4f6f8; -fx-border-color: #e0e0e0; -fx-border-width: 0 0 1 0;");
+        bar.getStyleClass().add("api-key-bar");
 
         Label keyLabel = new Label("Groq API Key:");
         keyLabel.getStyleClass().add("field-label");
@@ -157,7 +172,7 @@ public class MainView extends BorderPane {
 
     private VBox createDocumentSection() {
         VBox section = new VBox(12);
-        section.getStyleClass().add("section");
+        section.getStyleClass().addAll("section", "card");
         section.setPadding(new Insets(16));
 
         Label title = new Label("A. Document");
@@ -186,7 +201,7 @@ public class MainView extends BorderPane {
 
     private VBox createDocumentListSection() {
         VBox section = new VBox(8);
-        section.getStyleClass().add("section");
+        section.getStyleClass().addAll("section", "card");
         section.setPadding(new Insets(16));
 
         Label title = new Label("Imported Documents");
@@ -194,8 +209,8 @@ public class MainView extends BorderPane {
 
         HBox selectBox = new HBox(8);
         selectBox.setAlignment(Pos.CENTER_LEFT);
-        selectAllButton.getStyleClass().add("primary-button");
-        selectNoneButton.getStyleClass().add("primary-button");
+        selectAllButton.getStyleClass().add("secondary-button");
+        selectNoneButton.getStyleClass().add("secondary-button");
         selectBox.getChildren().addAll(new Label("Selection:"), selectAllButton, selectNoneButton);
 
         documentListContainer.getStyleClass().add("document-list");
@@ -223,7 +238,7 @@ public class MainView extends BorderPane {
 
     private VBox createRagSection() {
         VBox section = new VBox(12);
-        section.getStyleClass().add("section");
+        section.getStyleClass().addAll("section", "card");
         section.setPadding(new Insets(16));
 
         Label title = new Label("B. RAG Chat");
@@ -251,7 +266,7 @@ public class MainView extends BorderPane {
 
     private VBox createExtractionSection() {
         VBox section = new VBox(12);
-        section.getStyleClass().add("section");
+        section.getStyleClass().addAll("section", "card");
         section.setPadding(new Insets(16));
 
         Label title = new Label("C. Information Extraction");
@@ -573,9 +588,9 @@ public class MainView extends BorderPane {
 
     private HBox createDocumentRow(Document doc) {
         HBox row = new HBox(8);
+        row.getStyleClass().add("document-row");
         row.setAlignment(Pos.CENTER_LEFT);
-        row.setPadding(new Insets(4, 8, 4, 8));
-        row.setStyle("-fx-background-color: #f9f9f9; -fx-border-color: #e0e0e0; -fx-border-width: 1;");
+        row.setPadding(new Insets(8, 12, 8, 12));
 
         CheckBox checkBox = new CheckBox();
         checkBox.setSelected(selectedDocumentIds.contains(doc.id()));

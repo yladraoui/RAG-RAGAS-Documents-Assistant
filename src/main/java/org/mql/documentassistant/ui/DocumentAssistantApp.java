@@ -33,13 +33,14 @@ public class DocumentAssistantApp extends Application {
 
     @Override
     public void start(Stage primaryStage) {
-        DocumentIngestionService documentService = springContext.getBean(DocumentIngestionService.class);
+        DocumentIngestionService ingestionService = springContext.getBean(DocumentIngestionService.class);
+        DocumentService documentService = springContext.getBean(DocumentService.class);
         RagService ragService = springContext.getBean(RagService.class);
         ExtractionService extractionService = springContext.getBean(ExtractionService.class);
         SemanticSearchService semanticSearchService = springContext.getBean(SemanticSearchService.class);
         ChatService chatService = springContext.getBean(ChatService.class);
 
-        MainView mainView = new MainView(documentService, ragService, extractionService, semanticSearchService, chatService);
+        MainView mainView = new MainView(ingestionService, documentService, ragService, extractionService, semanticSearchService, chatService);
 
         Scene scene = new Scene(mainView, 1000, 700);
         scene.getStylesheets().add(getClass().getResource("/style.css").toExternalForm());

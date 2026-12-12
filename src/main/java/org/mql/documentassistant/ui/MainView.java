@@ -1,8 +1,9 @@
 package org.mql.documentassistant.ui;
 
+import org.mql.documentassistant.model.Document;
+import org.mql.documentassistant.model.DocumentChunk;
 import org.mql.documentassistant.model.extraction.*;
 import org.mql.documentassistant.service.*;
-import org.mql.documentassistant.model.DocumentChunk;
 import org.mql.documentassistant.service.SourceReference;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
@@ -12,6 +13,7 @@ import javafx.scene.layout.*;
 import javafx.stage.FileChooser;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -23,13 +25,15 @@ import java.util.concurrent.Executors;
  */
 public class MainView extends BorderPane {
 
-    private final DocumentIngestionService documentService;
+    private final DocumentIngestionService ingestionService;
+    private final DocumentService documentService;
     private final RagService ragService;
     private final ExtractionService extractionService;
     private final SemanticSearchService semanticSearchService;
     private final ChatService chatService;
     private final ExecutorService executor = Executors.newFixedThreadPool(4);
 
+    private final List<Document> documents = new ArrayList<>();
     private String importedDocumentText = null;
     private boolean documentIndexed = false;
 
@@ -43,7 +47,7 @@ public class MainView extends BorderPane {
     private final Label statusLabel = new Label("Status: Ready");
     private final Label pagesLabel = new Label("Pages: 0");
     private final Label chunksLabel = new Label("Chunks: 0");
-    private final Button importButton = new Button("Import PDF");
+    private final Button importButton = new Button("Import Document(s)");
     private final ProgressIndicator importProgress = new ProgressIndicator();
 
     // RAG chat section controls
@@ -60,9 +64,10 @@ public class MainView extends BorderPane {
     private final TextArea extractionJsonArea = new TextArea();
     private final ProgressIndicator extractionProgress = new ProgressIndicator();
 
-    public MainView(DocumentIngestionService documentService, RagService ragService,
-                    ExtractionService extractionService, SemanticSearchService semanticSearchService,
-                    ChatService chatService) {
+    public MainView(DocumentIngestionService ingestionService, DocumentService documentService,
+                    RagService ragService, ExtractionService extractionService,
+                    SemanticSearchService semanticSearchService, ChatService chatService) {
+        this.ingestionService = ingestionService;
         this.documentService = documentService;
         this.ragService = ragService;
         this.extractionService = extractionService;
@@ -245,7 +250,7 @@ public class MainView extends BorderPane {
 
     private void setupEventHandlers() {
         applyApiKeyButton.setOnAction(e -> applyGroqApiKey());
-        importButton.setOnAction(e -> importPdf());
+        importButton.setOnAction(e -> importFiles());
         sendButton.setOnAction(e -> askQuestion());
         extractButton.setOnAction(e -> extractInformation());
     }
@@ -262,55 +267,89 @@ public class MainView extends BorderPane {
         apiKeyStatusLabel.setStyle("-fx-text-fill: #2e7d32; -fx-font-weight: bold;");
     }
 
-    private void importPdf() {
+    private void importFiles() {
         FileChooser fileChooser = new FileChooser();
-        fileChooser.setTitle("Select PDF Document");
-        fileChooser.getExtensionFilters().add(
-                new FileChooser.ExtensionFilter("PDF Files", "*.pdf")
+        fileChooser.setTitle("Select Document(s)");
+        fileChooser.getExtensionFilters().addAll(
+                new FileChooser.ExtensionFilter("PDF and Word Documents", "*.pdf", "*.docx"),
+                new FileChooser.ExtensionFilter("PDF Files", "*.pdf"),
+                new FileChooser.ExtensionFilter("Word Files", "*.docx")
         );
-        File file = fileChooser.showOpenDialog(getScene().getWindow());
-        if (file == null) {
+        List<File> files = fileChooser.showOpenMultipleDialog(getScene().getWindow());
+        if (files == null || files.isEmpty()) {
             return;
         }
 
         importButton.setDisable(true);
         importProgress.setVisible(true);
-        statusLabel.setText("Status: Processing...");
-        filenameLabel.setText(file.getName());
+        statusLabel.setText("Status: Processing " + files.size() + " file(s)...");
 
         executor.submit(() -> {
-            try {
-                DocumentImportResult result = documentService.importPdf(file);
+            List<String> successes = new ArrayList<>();
+            List<String> errors = new ArrayList<>();
+            int[] totalChunks = new int[1];
 
-                Platform.runLater(() -> {
-                    importedDocumentText = result.getText();
-                    documentIndexed = true;
-                    pagesLabel.setText("Pages: " + result.getPageCount());
-                    chunksLabel.setText("Chunks: " + result.getChunkCount());
-                    statusLabel.setText("Status: Indexed (" + result.getChunkCount() + " chunks)");
-                    importProgress.setVisible(false);
-                    importButton.setDisable(false);
-                    sendButton.setDisable(false);
-                    extractButton.setDisable(false);
-                    categoryCombo.setDisable(false);
-                    updateUiState();
+            for (File file : files) {
+                try {
+                    DocumentImportResult result = ingestionService.importDocument(file);
 
-                    showInfo("Document Imported",
-                            "File: " + result.getFilename() + "\n" +
-                                    "Pages: " + result.getPageCount() + "\n" +
-                                    "Chunks: " + result.getChunkCount());
-                });
+                    String type = file.getName().toLowerCase().endsWith(".docx") ? "docx" : "pdf";
+                    Document document =
+                            Document.fromLoaded(
+                                    result.getFilename(), type,
+                                    result.getPageCount(), result.getText());
+                    document = documentService.add(document);
+                    semanticSearchService.indexDocuments(result.getChunks());
 
-                semanticSearchService.indexDocuments(result.getChunks());
+                    documents.add(document);
+                    importedDocumentText = (importedDocumentText == null ? ""
+                            : importedDocumentText + "\n") + result.getText();
+                    totalChunks[0] += result.getChunkCount();
 
-            } catch (Exception ex) {
-                Platform.runLater(() -> {
-                    importProgress.setVisible(false);
-                    importButton.setDisable(false);
-                    statusLabel.setText("Status: Error");
-                    showError("Import Failed", ex.getMessage());
-                });
+                    successes.add("OK: " + result.getFilename()
+                            + " (" + result.getPageCount() + " page(s), "
+                            + result.getChunkCount() + " chunk(s))");
+                } catch (Exception ex) {
+                    String message = ex instanceof org.mql.documentassistant.service.DocumentException
+                            ? ((org.mql.documentassistant.service.DocumentException) ex).getUserMessage()
+                            : ex.getMessage();
+                    errors.add("ERROR: " + file.getName() + " - " + message);
+                }
             }
+
+            documentIndexed = !documents.isEmpty();
+
+            Platform.runLater(() -> {
+                importProgress.setVisible(false);
+                importButton.setDisable(false);
+                updateUiState();
+
+                pagesLabel.setText("Pages: " + documents.stream()
+                        .mapToInt(d -> d.text() == null ? 0 : 1).sum());
+                chunksLabel.setText("Chunks: " + totalChunks[0]);
+                filenameLabel.setText(documents.size() + " document(s) imported");
+                statusLabel.setText(documentIndexed
+                        ? "Status: Indexed (" + documents.size() + " document(s), " + totalChunks + " chunks)"
+                        : "Status: Ready");
+
+                StringBuilder summary = new StringBuilder();
+                summary.append("Imported ").append(documents.size()).append(" document(s), ")
+                        .append(totalChunks[0]).append(" chunk(s) total.\n\n");
+                if (!successes.isEmpty()) {
+                    summary.append("SUCCESS:\n");
+                    successes.forEach(s -> summary.append("  ").append(s).append("\n"));
+                }
+                if (!errors.isEmpty()) {
+                    summary.append("ERRORS:\n");
+                    errors.forEach(e -> summary.append("  ").append(e).append("\n"));
+                }
+
+                sendButton.setDisable(!documentIndexed);
+                extractButton.setDisable(!documentIndexed);
+                categoryCombo.setDisable(!documentIndexed);
+
+                showInfo("Import Complete", summary.toString());
+            });
         });
     }
 

@@ -113,7 +113,7 @@ Business code currently depends on the concrete `DocumentService` (PDFBox) direc
 - [x] T2 DOCX support
 - [x] T3 File type validation and error handling
 - [x] T4 Document model and multi-document storage
-- [ ] T5 Multi-upload endpoint/UI
+- [x] T5 Multi-upload endpoint/UI
 - [ ] T6 Per-document chunking with source metadata
 - [ ] T7 Retrieval across multiple documents (respect Groq token/rate limits)
 - [ ] T8 Answers with source citations
@@ -140,5 +140,10 @@ Business code currently depends on the concrete `DocumentService` (PDFBox) direc
 **T4 (done): Document model and multi-document storage.**
 - Done: Created `Document` model (id UUID, filename, type, text, size, uploadedAt), `DocumentRepository` interface, `InMemoryDocumentRepository` implementation (ConcurrentHashMap). Renamed existing `DocumentService` (import/chunking) to `DocumentIngestionService` and created a new CRUD `DocumentService` (add/get/list/remove/findByFilename) depending on `DocumentRepository`. Wired both into Spring; `MainView`/`DocumentAssistantApp` now use `DocumentIngestionService` for import.
 - Tests: new `DocumentIngestionServiceTest` (ingestion, renamed from DocumentServiceTest), new `DocumentServiceTest` (CRUD over InMemoryDocumentRepository). Verified: `mvn test` → 50 run, 0 failures, 0 errors, 7 skipped (Groq-gated).
-- Next: T5 multi-file upload (validate each, load via registry, store per-file result).
-- Known issue: `MainView` still tracks a single "importedDocumentText"/"documentIndexed" flag — full multi-doc UI selection comes in T5/T9.
+
+**T5 (done): Multi-file upload.**
+- Done: `DocumentIngestionService` gained a generic `importDocument(File)` (PDF or DOCX) with `importPdf` delegating after a PDF extension check; `SemanticSearchService.indexDocuments` now accumulates chunks across documents instead of replacing. `MainView` upload uses a multi-select `FileChooser` accepting `.pdf,.docx`, validates + ingests + stores each file independently via `DocumentService`, indexes chunks, and reports per-file success/error results (one bad file doesn't block the others). `DocumentAssistantApp` injects both services.
+- Tests: new `MultiFileUploadTest` (7 tests) covering pdf+docx together, one-bad-file-doesn't-block-others, unsupported type (415), oversized file (413), empty file (422), missing file (400), and content-type mismatch (415).
+- Verified: `mvn test` → 57 run, 0 failures, 0 errors, 7 skipped (Groq-gated).
+- Next: T6 per-document chunking with source metadata (Chunker interface, chunk documents when added, remove chunks on delete).
+- Known issue: `MainView` still tracks a single combined `importedDocumentText`; per-document extraction/selection comes in T6/T9.

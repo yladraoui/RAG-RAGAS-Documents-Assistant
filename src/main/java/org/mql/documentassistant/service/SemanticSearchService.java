@@ -29,18 +29,13 @@ public class SemanticSearchService {
 
     /**
      * Indexes document chunks into the in-memory SimpleVectorStore.
-     * Replaces any previously indexed document chunks so only the active document
-     * is searched. Each chunk is converted to a Spring AI Document carrying metadata:
-     * document name, page number, and chunk index.
+     * Chunks are accumulated so that chunks from multiple documents can be
+     * searched together. Each chunk is converted to a Spring AI Document carrying
+     * metadata: document name, page number, and chunk index.
      *
      * @param chunks the document chunks to index
      */
     public synchronized void indexDocuments(List<DocumentChunk> chunks) {
-        if (!indexedDocumentIds.isEmpty()) {
-            vectorStore.delete(new ArrayList<>(indexedDocumentIds));
-            indexedDocumentIds.clear();
-        }
-
         if (chunks == null || chunks.isEmpty()) {
             return;
         }

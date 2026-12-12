@@ -35,11 +35,10 @@ public class DocumentIngestionService {
     }
 
     /**
-     * Imports a document file, extracts its text through the configured document
-     * loader, and produces overlapping chunks with metadata (source filename,
-     * page number, chunk index).
+     * Imports a PDF file. Delegates to {@link #importDocument(File)} after
+     * asserting the file is a PDF.
      *
-     * @param file the file to import
+     * @param file the PDF file to import
      * @return a DocumentImportResult containing filename, page count, text length,
      *         and the list of chunks
      * @throws DocumentException one of the typed validation/import exceptions
@@ -49,10 +48,27 @@ public class DocumentIngestionService {
             throw new CorruptedFileException(
                     "File not found: " + (file == null ? "null" : file.getPath()));
         }
-
         String extension = extensionOf(file);
         if (!"pdf".equalsIgnoreCase(extension)) {
             throw new UnsupportedFileTypeException("File is not a PDF: " + file.getName());
+        }
+        return importDocument(file);
+    }
+
+    /**
+     * Imports a supported document file (PDF or DOCX), validates it, extracts its
+     * text through the configured document loader, and produces overlapping chunks
+     * with metadata (source filename, page number, chunk index).
+     *
+     * @param file the file to import
+     * @return a DocumentImportResult containing filename, page count, text length,
+     *         and the list of chunks
+     * @throws DocumentException one of the typed validation/import exceptions
+     */
+    public DocumentImportResult importDocument(File file) {
+        if (file == null || !file.exists()) {
+            throw new CorruptedFileException(
+                    "File not found: " + (file == null ? "null" : file.getPath()));
         }
 
         // Size, content-type and emptiness validation (T3).
@@ -60,29 +76,7 @@ public class DocumentIngestionService {
 
         try {
             LoadedDocument loaded = loaderRegistry.load(file);
-
-            List<DocumentChunk> chunks = new ArrayList<>();
-            int globalChunkIndex = 0;
-
-            List<String> pages = loaded.pages();
-            if (!pages.isEmpty()) {
-                for (int pageIndex = 0; pageIndex < pages.size(); pageIndex++) {
-                    int pageNumber = pageIndex + 1;
-                    for (String chunkText : chunkText(pages.get(pageIndex))) {
-                        chunks.add(new DocumentChunk(
-                                chunkText, loaded.filename(), pageNumber, globalChunkIndex));
-                        globalChunkIndex++;
-                    }
-                }
-            } else {
-                // Fallback: treat the whole text as a single page when per-page text
-                // is not available.
-                for (String chunkText : chunkText(loaded.text())) {
-                    chunks.add(new DocumentChunk(
-                            chunkText, loaded.filename(), 1, globalChunkIndex));
-                    globalChunkIndex++;
-                }
-            }
+            List<DocumentChunk> chunks = chunk(loaded);
 
             if (chunks.isEmpty()) {
                 throw new DocumentImportException(
@@ -101,6 +95,30 @@ public class DocumentIngestionService {
             throw new DocumentImportException(
                     "Failed to import file: " + file.getName() + " - " + e.getMessage(), e);
         }
+    }
+
+    private List<DocumentChunk> chunk(LoadedDocument loaded) {
+        List<DocumentChunk> chunks = new ArrayList<>();
+        int globalChunkIndex = 0;
+
+        List<String> pages = loaded.pages();
+        if (!pages.isEmpty()) {
+            for (int pageIndex = 0; pageIndex < pages.size(); pageIndex++) {
+                int pageNumber = pageIndex + 1;
+                for (String chunkText : chunkText(pages.get(pageIndex))) {
+                    chunks.add(new DocumentChunk(
+                            chunkText, loaded.filename(), pageNumber, globalChunkIndex));
+                    globalChunkIndex++;
+                }
+            }
+        } else {
+            for (String chunkText : chunkText(loaded.text())) {
+                chunks.add(new DocumentChunk(
+                        chunkText, loaded.filename(), 1, globalChunkIndex));
+                globalChunkIndex++;
+            }
+        }
+        return chunks;
     }
 
     private List<String> chunkText(String text) {

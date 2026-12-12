@@ -110,7 +110,7 @@ Business code currently depends on the concrete `DocumentService` (PDFBox) direc
 ## 6. Roadmap / Progress
 
 - [x] T1 Document loader abstraction (refactor PDF)
-- [ ] T2 DOCX support
+- [x] T2 DOCX support
 - [ ] T3 File type validation and error handling
 - [ ] T4 Document model and multi-document storage
 - [ ] T5 Multi-upload endpoint/UI
@@ -126,5 +126,10 @@ Business code currently depends on the concrete `DocumentService` (PDFBox) direc
 - Done: Introduced `DocumentLoader` interface (`supports(extension)`, `load(file) -> LoadedDocument`), `LoadedDocument` record (filename, type, pageCount, text, per-page pages), `DocumentLoaderRegistry` interface + `DefaultDocumentLoaderRegistry` (Spring-injects all `DocumentLoader` beans — Open/Closed), `PdfDocumentLoader` (PDFBox, moved from `DocumentService`), and refactored `DocumentService` to depend on `DocumentLoaderRegistry` while keeping chunking + page-referenced chunks. Behavior identical for PDF.
 - Tests: updated `DocumentServiceTest`, `RagServiceIntegrationTest`, `SemanticSearchServiceDemoTest`, `SemanticSearchServiceIntegrationTest`, `ExtractionServiceIntegrationTest` to build `DocumentService` with `DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader()))`.
 - Verified: `mvn test` → 24 run, 0 failures, 0 errors, 7 skipped (Groq-gated).
-- Next: T2 DOCX support (Apache POI `DocxLoader`, register via `DefaultDocumentLoaderRegistry`, sample .docx in test resources).
+
+**T2 (done): DOCX support.**
+- Done: Added Apache POI `poi-ooxml` dependency; implemented `DocxLoader` extracting paragraphs + tables in document order via `XWPFDocument.getBodyElements()`; registered it as a Spring bean (picked up automatically by `DefaultDocumentLoaderRegistry` — no changes to `PdfDocumentLoader` or business logic). DOCX reports `pageCount=null` (no fixed page model) with a single pseudo-page chunk reference.
+- Tests: new `DocxLoaderTest` with a programmatically built sample .docx (paragraphs + table), covering supports, load content/type, registry routing for .docx/.pdf, unsupported-type rejection, and missing-file handling.
+- Verified: `mvn test` → 30 run, 0 failures, 0 errors, 7 skipped (Groq-gated).
+- Next: T3 file type validation and error handling (typed exceptions, size/file limits, status code mapping).
 - Known issue: none.

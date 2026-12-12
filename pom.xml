@@ -15,6 +15,7 @@
         <spring-ai.version>1.0.0</spring-ai.version>
         <javafx.version>21</javafx.version>
         <pdfbox.version>3.0.3</pdfbox.version>
+        <poi.version>5.2.5</poi.version>
         <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
         <exec-maven-plugin.version>3.3.0</exec-maven-plugin.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -76,6 +77,13 @@
             <groupId>org.apache.pdfbox</groupId>
             <artifactId>pdfbox</artifactId>
             <version>${pdfbox.version}</version>
+        </dependency>
+
+        <!-- Apache POI (OOXML) for Word .docx text extraction -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>${poi.version}</version>
         </dependency>
 
         <!-- Jackson for structured JSON extraction -->

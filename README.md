@@ -220,6 +220,75 @@ Unit and integration tests cover:
 
 Tests calling Groq LLM (`*IntegrationTest` classes) are gated behind `GROQ_API_KEY` and skipped when not set.
 
+## REST API (T12 — RAGAS evaluation)
+
+A standalone Spring Boot web application (`org.mql.documentassistant.web.RestApiApplication`)
+exposes a REST API over the existing business services. It is intended for use by
+the T12 RAGAS evaluation script and does not affect the desktop app (`DocumentAssistantApp`
+runs with `WebApplicationType.NONE`).
+
+### Start the REST API
+
+```powershell
+# Set Java 21 and Groq API key
+$env:JAVA_HOME="C:\Program Files\Java\jdk-21.0.8_windows-x64_bin\jdk-21.0.8"
+$env:GROQ_API_KEY="gsk_your_actual_groq_api_key"
+
+# Run the REST API (embeds Tomcat on port 8080)
+mvn exec:java -DmainClass=org.mql.documentassistant.web.RestApiApplication
+```
+
+### Endpoints
+
+**`POST /api/documents/import`** (multipart/form-data)
+- Form field: `files` (one or more `.pdf` / `.docx`)
+- Response: per-file results with `status`, `documentId`, `pageCount`, `chunkCount`, `error`.
+
+**`POST /api/rag/question`** (application/json)
+- Body: `{ "question": "...", "documentIds": ["uuid1", "uuid2"] }` (documentIds optional)
+- Response: `RagResponse` with `answer`, `sources`, `context`, `contexts`.
+
+### Example (PowerShell)
+
+```powershell
+$files = @{ files = (Get-Item "paper.pdf").OpenRead() }
+Invoke-RestMethod -Uri "http://localhost:8080/api/documents/import" -Method Post -Form $files
+
+$body = @{ question = "What is RAG?" } | ConvertTo-Json
+Invoke-RestMethod -Uri "http://localhost:8080/api/rag/question" -Method Post -ContentType "application/json" -Body $body
+```
+
+## RAGAS Evaluation (T12)
+
+The `/evaluation` directory contains a standalone Python script that evaluates the RAG
+pipeline using the [RAGAS](https://github.com/explodinggradients/ragas) library. It calls
+only the REST API (no Java code changes required).
+
+### Run the evaluation
+
+```powershell
+# 1. Install evaluation dependencies (separate virtualenv recommended)
+pip install -r evaluation/requirements-eval.txt
+
+# 2. Set Groq API key (used as the judge LLM)
+$env:GROQ_API_KEY="gsk_your_actual_groq_api_key"
+
+# 3. Start the REST API (in a separate terminal)
+mvn exec:java -DmainClass=org.mql.documentassistant.web.RestApiApplication
+
+# 4. Run the evaluation (all 15 questions)
+python evaluation/evaluate.py
+
+# 5. Run a subset of questions
+python evaluation/evaluate.py --limit 5
+
+# 6. Point at a different API base URL
+python evaluation/evaluate.py --base-url http://localhost:9090
+```
+
+Results are saved to `evaluation/results/report.json` and a summary table is printed to
+stdout. Metrics computed: faithfulness, answer_relevancy, context_precision, context_recall.
+
 ## Roadmap
 
 See `AGENTS.md` for the full task roadmap and progress checklist.

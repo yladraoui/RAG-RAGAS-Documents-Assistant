@@ -120,6 +120,7 @@ Business code currently depends on the concrete `DocumentService` (PDFBox) direc
 - [x] T9 Document management (list, select, delete)
 - [x] T10 Tests, README update, final cleanup
 - [x] T11 Expose retrieved contexts in the API response (needed by RAGAS)
+- [x] T12 RAGAS evaluation (separate Python script)
 
 ## Handoff notes
 
@@ -183,4 +184,15 @@ Business code currently depends on the concrete `DocumentService` (PDFBox) direc
 - Done: Added `List<String> contexts` field to `RagResponse` record (4th component, backward compatible — existing `answer`, `sources`, `context` fields unchanged). `RagService.answer()` now populates `contexts` with the retrieved chunk texts actually sent to the LLM (empty list when no results). Existing fields unchanged.
 - Tests: added 2 tests to `RagServiceTest`: `contextsMatchRetrievedChunks` (contexts equals the retrieved chunk texts) and `contextsEmptyWhenNoResults`.
 - Verified: `mvn test` → 89 run, 0 failures, 0 errors, 7 skipped (Groq-gated).
-- Next: T12 RAGAS evaluation (separate Python script).
+
+**T12 (done): RAGAS evaluation (separate Python script).**
+- Done: Added `spring-boot-starter-web` dependency and a standalone `RestApiApplication` (WebApplicationType.SERVLET) that exposes two REST endpoints over the existing services, leaving the desktop app (`WebApplicationType.NONE`) unchanged:
+  - `POST /api/documents/import` — multipart file upload, returns per-file results with documentId/pageCount/chunkCount/error.
+  - `POST /api/rag/question` — JSON body {question, documentIds?}, returns RagResponse (answer, sources, context, contexts).
+- Created `/evaluation` with:
+  - `requirements-eval.txt` — requests, ragas, datasets, langchain-groq, langchain-huggingface, python-docx, PyMuPDF, python-dotenv.
+  - `dataset.json` — 2 sample documents (ai_overview.pdf, rag_guide.docx) + 15 questions with ground truths (including negative/out-of-document and cross-document questions).
+  - `evaluate.py` — creates sample documents, uploads via REST API, runs each question, computes RAGAS metrics (faithfulness, answer_relevancy, context_precision, context_recall), uses Groq as judge LLM (GROQ_API_KEY) + local HuggingFace embeddings (all-MiniLM-L6-v2), retries with backoff on 429, supports `--limit N` and `--base-url`, saves `evaluation/results/report.json` and prints a summary table.
+  - `documents/` and `results/` directories.
+- Tests: `mvn test` → 89 run, 0 failures, 0 errors, 7 skipped (Groq-gated). T12 is NOT part of the unit test suite (uses real LLM calls, run manually).
+- All roadmap tasks T1–T12 complete.

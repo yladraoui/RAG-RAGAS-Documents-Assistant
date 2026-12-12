@@ -1,0 +1,11 @@
+# RAGAS evaluation dependencies (separate from the Java application)
+# Install with: pip install -r evaluation/requirements-eval.txt
+
+requests>=2.31.0
+python-dotenv>=1.0.0
+ragas>=0.1.0
+datasets>=2.14.0
+langchain>=0.1.0
+langchain-groq>=0.1.0
+langchain-huggingface>=0.1.0
+python-docx>=1.1.0

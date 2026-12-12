@@ -1,0 +1,98 @@
+{
+  "documents": [
+    {"filename": "ai_overview.pdf", "path": "documents/ai_overview.pdf"},
+    {"filename": "rag_guide.docx", "path": "documents/rag_guide.docx"}
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "question": "What is artificial intelligence?",
+      "ground_truth": "Artificial intelligence refers to systems that can perform tasks requiring human intelligence, such as learning, reasoning, problem-solving, and language understanding.",
+      "document_ids": []
+    },
+    {
+      "id": "q2",
+      "question": "What is machine learning and how does it relate to AI?",
+      "ground_truth": "Machine learning is a subset of AI that enables systems to learn from data and improve over time without explicit programming. Common algorithms include neural networks, decision trees, and support vector machines.",
+      "document_ids": []
+    },
+    {
+      "id": "q3",
+      "question": "What does RAG stand for and how does it work?",
+      "ground_truth": "RAG stands for Retrieval-Augmented Generation. It combines a retrieval system that finds relevant document chunks with a generation model that produces answers grounded in the retrieved context.",
+      "document_ids": []
+    },
+    {
+      "id": "q4",
+      "question": "What are the key benefits of using RAG?",
+      "ground_truth": "Key benefits of RAG include reduced hallucinations, access to up-to-date information from documents, source citations for answers, and the ability to work with private documents without retraining the model.",
+      "document_ids": []
+    },
+    {
+      "id": "q5",
+      "question": "Describe the RAG pipeline steps in order.",
+      "ground_truth": "The RAG pipeline consists of document ingestion, chunking, embedding, vector storage, semantic search, context construction, LLM generation, and answer with citations.",
+      "document_ids": []
+    },
+    {
+      "id": "q6",
+      "question": "What is the capital of France?",
+      "ground_truth": "The information is not available in the provided documents.",
+      "document_ids": []
+    },
+    {
+      "id": "q7",
+      "question": "How many employees does the company have?",
+      "ground_truth": "The information is not available in the provided documents.",
+      "document_ids": []
+    },
+    {
+      "id": "q8",
+      "question": "What is the difference between AI and machine learning?",
+      "ground_truth": "AI refers to systems that perform tasks requiring human intelligence, while machine learning is a subset of AI that enables systems to learn from data and improve over time without explicit programming.",
+      "document_ids": []
+    },
+    {
+      "id": "q9",
+      "question": "Can RAG work with private documents without retraining the model?",
+      "ground_truth": "Yes, RAG can work with private documents without retraining the model, as it retrieves relevant chunks at query time and grounds the LLM answer in the supplied context.",
+      "document_ids": []
+    },
+    {
+      "id": "q10",
+      "question": "What are common machine learning algorithms?",
+      "ground_truth": "Common machine learning algorithms include neural networks, decision trees, and support vector machines.",
+      "document_ids": []
+    },
+    {
+      "id": "q11",
+      "question": "What tasks can AI systems perform?",
+      "ground_truth": "AI systems can perform tasks such as learning, reasoning, problem-solving, and language understanding.",
+      "document_ids": []
+    },
+    {
+      "id": "q12",
+      "question": "Does RAG help reduce hallucinations in LLM answers?",
+      "ground_truth": "Yes, RAG reduces hallucinations by grounding the LLM answer in retrieved document context rather than relying solely on the model's parametric knowledge.",
+      "document_ids": []
+    },
+    {
+      "id": "q13",
+      "question": "What is the role of embeddings in RAG?",
+      "ground_truth": "Embeddings convert document chunks into numerical vectors stored in a vector store, enabling semantic similarity search to find the most relevant chunks for a user query.",
+      "document_ids": []
+    },
+    {
+      "id": "q14",
+      "question": "How does RAG provide source citations?",
+      "ground_truth": "RAG generates citations programmatically from chunk metadata such as document name and page number, so the LLM never invents page numbers or document references.",
+      "document_ids": []
+    },
+    {
+      "id": "q15",
+      "question": "What is the weather like in Tokyo tomorrow?",
+      "ground_truth": "The information is not available in the provided documents.",
+      "document_ids": []
+    }
+  ]
+}

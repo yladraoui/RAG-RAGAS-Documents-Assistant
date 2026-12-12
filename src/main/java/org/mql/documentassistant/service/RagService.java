@@ -89,12 +89,16 @@ public class RagService {
             return new RagResponse(
                     "I could not find any relevant information in the document to answer your question.",
                     List.of(),
-                    ""
+                    "",
+                    List.of()
             );
         }
 
         String context = buildContext(results);
         List<SourceReference> sources = buildSources(results);
+        List<String> contexts = results.stream()
+                .map(SemanticSearchService.SearchResult::content)
+                .toList();
 
         // Step 4-5: Send contextual prompt to the LLM and get grounded answer
         String answer = toPlainText(generateAnswer(question, context));
@@ -103,7 +107,7 @@ public class RagService {
             answer = "The AI model could not generate an answer at this time. Please try again.";
         }
 
-        return new RagResponse(answer, sources, context);
+        return new RagResponse(answer, sources, context, contexts);
     }
 
     private String buildContext(List<SemanticSearchService.SearchResult> results) {

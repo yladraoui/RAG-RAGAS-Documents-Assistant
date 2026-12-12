@@ -139,4 +139,32 @@ class RagServiceTest {
         assertTrue(response.context().contains("page 5"));
         assertTrue(response.context().contains("Install the software first."));
     }
+
+    @Test
+    void contextsMatchRetrievedChunks() {
+        RagService service = service(true);
+        UUID docId = UUID.randomUUID();
+        SearchResult r1 = result("doc.pdf", 1, 0, "First chunk text.", docId);
+        SearchResult r2 = result("doc.pdf", 2, 1, "Second chunk text.", docId);
+        when(retriever.retrieve(eq("query"), eq(3), eq(4000), isNull()))
+                .thenReturn(List.of(r1, r2));
+        when(chatService.sendPrompt(anyString())).thenReturn("answer");
+
+        RagResponse response = service.answer("query");
+
+        assertEquals(2, response.contexts().size());
+        assertEquals("First chunk text.", response.contexts().get(0));
+        assertEquals("Second chunk text.", response.contexts().get(1));
+    }
+
+    @Test
+    void contextsEmptyWhenNoResults() {
+        RagService service = service(true);
+        when(retriever.retrieve(eq("anything"), eq(3), eq(4000), isNull()))
+                .thenReturn(List.of());
+
+        RagResponse response = service.answer("anything");
+
+        assertTrue(response.contexts().isEmpty());
+    }
 }

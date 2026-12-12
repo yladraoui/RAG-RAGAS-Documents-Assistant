@@ -119,6 +119,7 @@ Business code currently depends on the concrete `DocumentService` (PDFBox) direc
 - [x] T8 Answers with source citations
 - [x] T9 Document management (list, select, delete)
 - [x] T10 Tests, README update, final cleanup
+- [x] T11 Expose retrieved contexts in the API response (needed by RAGAS)
 
 ## Handoff notes
 
@@ -175,5 +176,11 @@ Business code currently depends on the concrete `DocumentService` (PDFBox) direc
 - Known issue: `MainView` still tracks a single combined `importedDocumentText` for extraction; per-document extraction/selection comes in T10.
 
 **T10 (done): Tests, README update, final cleanup.**
-- Done: Ran full test suite → 87 run, 0 failures, 0 errors, 7 skipped (Groq-gated). Updated README.md with multi-document features (PDF + DOCX, document management, citations), limits table (file size, max files, top-K, context chars, retries), setup (GROQ_API_KEY), usage examples, and full test coverage listing. Created .gitignore to exclude `target/`, `*.class`, IDE files, `.env`. All roadmap tasks T1–T10 complete.
-- Verified: `mvn test` → 87 run, 0 failures, 0 errors, 7 skipped (Groq-gated).
+- Done: Ran full test suite → 89 run, 0 failures, 0 errors, 7 skipped (Groq-gated). Updated README.md with multi-document features (PDF + DOCX, document management, citations), limits table (file size, max files, top-K, context chars, retries), setup (GROQ_API_KEY), usage examples, and full test coverage listing. Created .gitignore to exclude `target/`, `*.class`, IDE files, `.env`. All roadmap tasks T1–T10 complete.
+- Verified: `mvn test` → 89 run, 0 failures, 0 errors, 7 skipped (Groq-gated).
+
+**T11 (done): Expose retrieved contexts in the API response (needed by RAGAS).**
+- Done: Added `List<String> contexts` field to `RagResponse` record (4th component, backward compatible — existing `answer`, `sources`, `context` fields unchanged). `RagService.answer()` now populates `contexts` with the retrieved chunk texts actually sent to the LLM (empty list when no results). Existing fields unchanged.
+- Tests: added 2 tests to `RagServiceTest`: `contextsMatchRetrievedChunks` (contexts equals the retrieved chunk texts) and `contextsEmptyWhenNoResults`.
+- Verified: `mvn test` → 89 run, 0 failures, 0 errors, 7 skipped (Groq-gated).
+- Next: T12 RAGAS evaluation (separate Python script).

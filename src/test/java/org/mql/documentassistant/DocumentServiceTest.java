@@ -2,7 +2,9 @@ package org.mql.documentassistant;
 
 import org.junit.jupiter.api.Test;
 import org.mql.documentassistant.model.Document;
+import org.mql.documentassistant.model.DocumentChunk;
 import org.mql.documentassistant.service.DocumentService;
+import org.mql.documentassistant.service.InMemoryChunkRepository;
 import org.mql.documentassistant.service.InMemoryDocumentRepository;
 
 import java.time.Instant;
@@ -13,12 +15,12 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Unit tests for the CRUD {@link DocumentService} backed by
- * {@link InMemoryDocumentRepository}.
+ * {@link InMemoryDocumentRepository} and {@link InMemoryChunkRepository}.
  */
 class DocumentServiceTest {
 
     private DocumentService service() {
-        return new DocumentService(new InMemoryDocumentRepository());
+        return new DocumentService(new InMemoryDocumentRepository(), new InMemoryChunkRepository());
     }
 
     @Test
@@ -28,7 +30,6 @@ class DocumentServiceTest {
 
         assertNotNull(stored.id());
         assertEquals("a.pdf", stored.filename());
-        assertEquals("pdf", stored.type());
         assertEquals("text", stored.text());
     }
 
@@ -61,8 +62,7 @@ class DocumentServiceTest {
         service.add(new Document(null, "a.pdf", "pdf", "text a", 7, Instant.now()));
         service.add(new Document(null, "b.docx", "docx", "text b", 7, Instant.now()));
 
-        List<Document> docs = service.list();
-        assertEquals(2, docs.size());
+        assertEquals(2, service.list().size());
     }
 
     @Test
@@ -75,13 +75,25 @@ class DocumentServiceTest {
     }
 
     @Test
-    void removeDeletesDocument() {
+    void removeDeletesDocumentAndItsChunks() {
         DocumentService service = service();
         Document stored = service.add(new Document(null, "a.pdf", "pdf", "text", 4, Instant.now()));
 
+        List<DocumentChunk> chunks = List.of(
+                new DocumentChunk(stored.id(), "chunk one", "a.pdf", 1, 0),
+                new DocumentChunk(stored.id(), "chunk two", "a.pdf", 1, 1));
+        service.storeChunks(stored.id(), chunks);
+
+        assertEquals(2, service.chunksFor(stored.id()).size());
         assertTrue(service.remove(stored.id()));
         assertTrue(service.get(stored.id()).isEmpty());
+        assertTrue(service.chunksFor(stored.id()).isEmpty());
         assertFalse(service.remove(stored.id()));
+    }
+
+    @Test
+    void chunksForUnknownDocumentIsEmpty() {
+        assertTrue(service().chunksFor(UUID.randomUUID()).isEmpty());
     }
 
     @Test

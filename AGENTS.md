@@ -114,7 +114,7 @@ Business code currently depends on the concrete `DocumentService` (PDFBox) direc
 - [x] T3 File type validation and error handling
 - [x] T4 Document model and multi-document storage
 - [x] T5 Multi-upload endpoint/UI
-- [ ] T6 Per-document chunking with source metadata
+- [x] T6 Per-document chunking with source metadata
 - [ ] T7 Retrieval across multiple documents (respect Groq token/rate limits)
 - [ ] T8 Answers with source citations
 - [ ] T9 Document management (list, select, delete)
@@ -145,5 +145,10 @@ Business code currently depends on the concrete `DocumentService` (PDFBox) direc
 - Done: `DocumentIngestionService` gained a generic `importDocument(File)` (PDF or DOCX) with `importPdf` delegating after a PDF extension check; `SemanticSearchService.indexDocuments` now accumulates chunks across documents instead of replacing. `MainView` upload uses a multi-select `FileChooser` accepting `.pdf,.docx`, validates + ingests + stores each file independently via `DocumentService`, indexes chunks, and reports per-file success/error results (one bad file doesn't block the others). `DocumentAssistantApp` injects both services.
 - Tests: new `MultiFileUploadTest` (7 tests) covering pdf+docx together, one-bad-file-doesn't-block-others, unsupported type (415), oversized file (413), empty file (422), missing file (400), and content-type mismatch (415).
 - Verified: `mvn test` → 57 run, 0 failures, 0 errors, 7 skipped (Groq-gated).
-- Next: T6 per-document chunking with source metadata (Chunker interface, chunk documents when added, remove chunks on delete).
-- Known issue: `MainView` still tracks a single combined `importedDocumentText`; per-document extraction/selection comes in T6/T9.
+
+**T6 (done): Chunking with source metadata.**
+- Done: Introduced `Chunker` interface (`chunk(text, filename, pageNumber) -> List<DocumentChunk>`) and `DefaultChunker` (configurable chunk size/overlap, sentence-boundary-aware splitting). `DocumentChunk` now carries `documentId` (nullable until assigned) plus filename, page number, chunk index, and an `assignedTo(id)` helper. `DocumentIngestionService` delegates chunking to `Chunker` (per-page, preserving page numbers). Added `ChunkRepository`/`InMemoryChunkRepository` and wired `DocumentService.storeChunks`/`chunksFor`/`remove` (chunks removed with their document). `SemanticSearchService.indexDocuments` stores `documentId` in chunk metadata, tracks per-document Spring AI doc ids, and gained `removeDocumentChunks(UUID)`; search guards on a global indexed-id list.
+- Tests: updated ingestion/semantic/Rag/Extraction/multi-upload tests for the new constructor (with `Chunker`) and record accessors; `DocumentServiceTest` adds chunk store/remove coverage; `DocumentChunk` is now a record.
+- Verified: `mvn test` → 58 run, 0 failures, 0 errors, 7 skipped (Groq-gated).
+- Next: T7 retrieval across documents (Retriever interface, top-K with char/token budget, Groq 429 retry with backoff).
+- Known issue: `MainView` still tracks a single combined `importedDocumentText`; per-document extraction/selection comes in T8/T9.

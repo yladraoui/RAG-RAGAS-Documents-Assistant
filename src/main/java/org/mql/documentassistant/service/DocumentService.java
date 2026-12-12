@@ -1,6 +1,7 @@
 package org.mql.documentassistant.service;
 
 import org.mql.documentassistant.model.Document;
+import org.mql.documentassistant.model.DocumentChunk;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -8,19 +9,22 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Document management service: add, get, list and remove documents.
+ * Document management service: add, get, list and remove documents, plus per-document
+ * chunk storage (chunks are created by {@link DocumentIngestionService} via a
+ * {@link Chunker} and attached here by document id).
  *
- * <p>Depends on the {@link DocumentRepository} abstraction, so a database-backed
- * repository can replace the in-memory one without changing this service or any
- * caller (Dependency Inversion).
+ * <p>Depends on the {@link DocumentRepository} and {@link ChunkRepository}
+ * abstractions, so either can be replaced without changing this service.
  */
 @Service
 public class DocumentService {
 
     private final DocumentRepository repository;
+    private final ChunkRepository chunkRepository;
 
-    public DocumentService(DocumentRepository repository) {
+    public DocumentService(DocumentRepository repository, ChunkRepository chunkRepository) {
         this.repository = repository;
+        this.chunkRepository = chunkRepository;
     }
 
     /**
@@ -28,6 +32,20 @@ public class DocumentService {
      */
     public Document add(Document document) {
         return repository.add(document);
+    }
+
+    /**
+     * Attaches chunks to the given document id.
+     */
+    public void storeChunks(UUID documentId, List<DocumentChunk> chunks) {
+        chunkRepository.store(documentId, chunks);
+    }
+
+    /**
+     * Returns the chunks for the given document id.
+     */
+    public List<DocumentChunk> chunksFor(UUID documentId) {
+        return chunkRepository.chunksFor(documentId);
     }
 
     /**
@@ -45,10 +63,11 @@ public class DocumentService {
     }
 
     /**
-     * Removes the document with the given id.
+     * Removes the document with the given id and its chunks.
      * @return true if a document was removed.
      */
     public boolean remove(UUID id) {
+        chunkRepository.removeDocument(id);
         return repository.remove(id);
     }
 

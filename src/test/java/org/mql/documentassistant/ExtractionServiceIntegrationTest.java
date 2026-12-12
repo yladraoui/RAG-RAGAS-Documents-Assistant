@@ -11,8 +11,10 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mql.documentassistant.model.extraction.*;
 import org.mql.documentassistant.service.ChatService;
 import org.mql.documentassistant.service.DocumentImportResult;
-import org.mql.documentassistant.service.DocumentService;
+import org.mql.documentassistant.service.DocumentIngestionService;
 import org.mql.documentassistant.service.DefaultDocumentLoaderRegistry;
+import org.mql.documentassistant.service.DocumentValidator;
+import org.mql.documentassistant.service.DefaultChunker;
 import org.mql.documentassistant.service.PdfDocumentLoader;
 import org.mql.documentassistant.service.ExtractionService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,8 +73,8 @@ class ExtractionServiceIntegrationTest {
                         + "Deep learning uses neural networks with multiple layers to model complex patterns. "
                         + "Natural language processing allows computers to understand and generate human language. ");
 
-        DocumentService documentService = new DocumentService(
-                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), 200, 30);
+        DocumentIngestionService documentService = new DocumentIngestionService(
+                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), new DocumentValidator(10485760, 5), new DefaultChunker(200, 30));
         DocumentImportResult result = documentService.importPdf(pdf);
 
         ExtractionResultDto extraction = extractionService.extract(result.getText(), ExtractionCategory.KEY_CONCEPTS);
@@ -98,8 +100,8 @@ class ExtractionServiceIntegrationTest {
                         + "Python is used for data processing and TensorFlow for machine learning models. "
                         + "Docker containers are orchestrated using Kubernetes. ");
 
-        DocumentService documentService = new DocumentService(
-                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), 200, 30);
+        DocumentIngestionService documentService = new DocumentIngestionService(
+                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), new DocumentValidator(10485760, 5), new DefaultChunker(200, 30));
         DocumentImportResult result = documentService.importPdf(pdf);
 
         ExtractionResultDto extraction = extractionService.extract(result.getText(), ExtractionCategory.TECHNOLOGIES);
@@ -124,8 +126,8 @@ class ExtractionServiceIntegrationTest {
                         + "The first milestone was completed on March 30, 2024. "
                         + "The final release is scheduled for December 1, 2024. ");
 
-        DocumentService documentService = new DocumentService(
-                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), 200, 30);
+        DocumentIngestionService documentService = new DocumentIngestionService(
+                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), new DocumentValidator(10485760, 5), new DefaultChunker(200, 30));
         DocumentImportResult result = documentService.importPdf(pdf);
 
         ExtractionResultDto extraction = extractionService.extract(result.getText(), ExtractionCategory.IMPORTANT_DATES);
@@ -150,8 +152,8 @@ class ExtractionServiceIntegrationTest {
                         + "Employee satisfaction is higher with flexible work arrangements. "
                         + "Cost savings from reduced office space are significant. ");
 
-        DocumentService documentService = new DocumentService(
-                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), 200, 30);
+        DocumentIngestionService documentService = new DocumentIngestionService(
+                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), new DocumentValidator(10485760, 5), new DefaultChunker(200, 30));
         DocumentImportResult result = documentService.importPdf(pdf);
 
         ExtractionResultDto extraction = extractionService.extract(result.getText(), ExtractionCategory.MAIN_CONCLUSIONS);

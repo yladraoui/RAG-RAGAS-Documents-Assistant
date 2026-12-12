@@ -11,8 +11,10 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mql.documentassistant.model.DocumentChunk;
 import org.mql.documentassistant.service.ChatService;
 import org.mql.documentassistant.service.DocumentImportResult;
-import org.mql.documentassistant.service.DocumentService;
+import org.mql.documentassistant.service.DocumentIngestionService;
 import org.mql.documentassistant.service.DefaultDocumentLoaderRegistry;
+import org.mql.documentassistant.service.DocumentValidator;
+import org.mql.documentassistant.service.DefaultChunker;
 import org.mql.documentassistant.service.PdfDocumentLoader;
 import org.mql.documentassistant.service.RagResponse;
 import org.mql.documentassistant.service.RagService;
@@ -92,8 +94,8 @@ class RagServiceIntegrationTest {
                         + "Expense reports must be approved by the department manager before payment. ");
 
         // Extract, chunk, and index
-        DocumentService documentService = new DocumentService(
-                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), 200, 30);
+        DocumentIngestionService documentService = new DocumentIngestionService(
+                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), new DocumentValidator(10485760, 5), new DefaultChunker(200, 30));
         DocumentImportResult result = documentService.importPdf(pdf);
         assertEquals(3, result.getPageCount());
         assertTrue(result.getChunkCount() > 0);
@@ -161,8 +163,8 @@ class RagServiceIntegrationTest {
                 "The company was founded in 2010. "
                         + "It specializes in software development. ");
 
-        DocumentService documentService = new DocumentService(
-                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), 200, 30);
+        DocumentIngestionService documentService = new DocumentIngestionService(
+                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), new DocumentValidator(10485760, 5), new DefaultChunker(200, 30));
         DocumentImportResult result = documentService.importPdf(pdf);
         semanticSearchService.indexDocuments(result.getChunks());
 

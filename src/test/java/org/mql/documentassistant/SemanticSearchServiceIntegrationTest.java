@@ -8,8 +8,10 @@ import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mql.documentassistant.service.DocumentImportResult;
-import org.mql.documentassistant.service.DocumentService;
+import org.mql.documentassistant.service.DocumentIngestionService;
 import org.mql.documentassistant.service.DefaultDocumentLoaderRegistry;
+import org.mql.documentassistant.service.DocumentValidator;
+import org.mql.documentassistant.service.DefaultChunker;
 import org.mql.documentassistant.service.PdfDocumentLoader;
 import org.mql.documentassistant.service.SemanticSearchService;
 import org.springframework.ai.embedding.EmbeddingModel;
@@ -76,8 +78,8 @@ class SemanticSearchServiceIntegrationTest {
                         + "Relevant document chunks are retrieved before asking the LLM. "
                         + "This reduces hallucinations and provides source citations. ");
 
-        DocumentService documentService = new DocumentService(
-                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), 150, 20);
+        DocumentIngestionService documentService = new DocumentIngestionService(
+                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), new DocumentValidator(10485760, 5), new DefaultChunker(150, 20));
         DocumentImportResult result = documentService.importPdf(pdf);
 
         assertEquals("manual.pdf", result.getFilename());

@@ -9,8 +9,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mql.documentassistant.model.DocumentChunk;
 import org.mql.documentassistant.service.DocumentImportResult;
-import org.mql.documentassistant.service.DocumentService;
+import org.mql.documentassistant.service.DocumentIngestionService;
 import org.mql.documentassistant.service.DefaultDocumentLoaderRegistry;
+import org.mql.documentassistant.service.DocumentValidator;
+import org.mql.documentassistant.service.DefaultChunker;
 import org.mql.documentassistant.service.PdfDocumentLoader;
 import org.mql.documentassistant.service.SemanticSearchService;
 import org.springframework.ai.embedding.EmbeddingModel;
@@ -65,8 +67,8 @@ class SemanticSearchServiceDemoTest {
                         + "Pre-trained models can be fine-tuned for specific domain tasks. ");
 
         // 1. Extract and chunk the document
-        DocumentService documentService = new DocumentService(
-                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), 200, 30);
+        DocumentIngestionService documentService = new DocumentIngestionService(
+                new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())), new DocumentValidator(10485760, 5), new DefaultChunker(200, 30));
         DocumentImportResult result = documentService.importPdf(pdf);
 
         assertEquals("research.pdf", result.getFilename());
@@ -88,16 +90,16 @@ class SemanticSearchServiceDemoTest {
         // Integration test will exercise full pipeline with Spring context.
 
         List<DocumentChunk> chunks = result.getChunks();
-        assertTrue(chunks.stream().anyMatch(c -> c.getPageNumber() == 1));
-        assertTrue(chunks.stream().anyMatch(c -> c.getPageNumber() == 2));
-        assertTrue(chunks.stream().anyMatch(c -> c.getPageNumber() == 3));
+        assertTrue(chunks.stream().anyMatch(c -> c.pageNumber() == 1));
+        assertTrue(chunks.stream().anyMatch(c -> c.pageNumber() == 2));
+        assertTrue(chunks.stream().anyMatch(c -> c.pageNumber() == 3));
 
         // Verify chunk metadata
         chunks.forEach(c -> {
-            assertEquals("research.pdf", c.getSourceFilename());
-            assertTrue(c.getPageNumber() >= 1 && c.getPageNumber() <= 3);
-            assertNotNull(c.getContent());
-            assertFalse(c.getContent().trim().isEmpty());
+            assertEquals("research.pdf", c.sourceFilename());
+            assertTrue(c.pageNumber() >= 1 && c.pageNumber() <= 3);
+            assertNotNull(c.content());
+            assertFalse(c.content().trim().isEmpty());
         });
 
         System.out.println("=== Chunks ===");

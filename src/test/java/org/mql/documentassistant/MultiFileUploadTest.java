@@ -17,6 +17,8 @@ import org.mql.documentassistant.service.DefaultDocumentLoaderRegistry;
 import org.mql.documentassistant.service.DocumentService;
 import org.mql.documentassistant.service.DocumentValidator;
 import org.mql.documentassistant.service.DocxLoader;
+import org.mql.documentassistant.service.DefaultChunker;
+import org.mql.documentassistant.service.InMemoryChunkRepository;
 import org.mql.documentassistant.service.InMemoryDocumentRepository;
 import org.mql.documentassistant.service.PdfDocumentLoader;
 
@@ -71,18 +73,18 @@ class MultiFileUploadTest {
     private DocumentIngestionService ingestionService() {
         DocumentLoaderRegistry registry = new DefaultDocumentLoaderRegistry(
                 List.of(new PdfDocumentLoader(), new DocxLoader()));
-        return new DocumentIngestionService(registry, new DocumentValidator(10485760, 5), 1000, 150);
+        return new DocumentIngestionService(registry, new DocumentValidator(10485760, 5), new DefaultChunker(1000, 150));
     }
 
     private DocumentIngestionService smallSizeService() {
         DocumentLoaderRegistry registry = new DefaultDocumentLoaderRegistry(
                 List.of(new PdfDocumentLoader(), new DocxLoader()));
-        return new DocumentIngestionService(registry, new DocumentValidator(1000, 5), 1000, 150);
+        return new DocumentIngestionService(registry, new DocumentValidator(1000, 5), new DefaultChunker(1000, 150));
     }
 
     // Processes files the same way the upload handler does: validate, ingest, store.
     private Map<String, Object> uploadAll(List<File> files, DocumentIngestionService ingestion) {
-        DocumentService documentService = new DocumentService(new InMemoryDocumentRepository());
+        DocumentService documentService = new DocumentService(new InMemoryDocumentRepository(), new InMemoryChunkRepository());
 
         List<String> successes = new ArrayList<>();
         List<String> errors = new ArrayList<>();

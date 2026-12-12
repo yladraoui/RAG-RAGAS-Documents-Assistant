@@ -9,10 +9,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mql.documentassistant.model.DocumentChunk;
 import org.mql.documentassistant.service.CorruptedFileException;
+import org.mql.documentassistant.service.DefaultChunker;
+import org.mql.documentassistant.service.DefaultDocumentLoaderRegistry;
 import org.mql.documentassistant.service.DocumentImportResult;
 import org.mql.documentassistant.service.DocumentIngestionService;
+import org.mql.documentassistant.service.DocumentLoaderRegistry;
 import org.mql.documentassistant.service.DocumentValidator;
-import org.mql.documentassistant.service.DefaultDocumentLoaderRegistry;
 import org.mql.documentassistant.service.PdfDocumentLoader;
 import org.mql.documentassistant.service.UnsupportedFileTypeException;
 
@@ -55,7 +57,7 @@ class DocumentIngestionServiceTest {
         return new DocumentIngestionService(
                 new DefaultDocumentLoaderRegistry(List.of(new PdfDocumentLoader())),
                 new DocumentValidator(10485760, 5),
-                100, 20);
+                new DefaultChunker(100, 20));
     }
 
     @Test
@@ -89,15 +91,15 @@ class DocumentIngestionServiceTest {
         List<DocumentChunk> chunks = result.getChunks();
         assertTrue(chunks.size() >= 2, "Expected at least 2 chunks, got " + chunks.size());
 
-        boolean hasPage1 = chunks.stream().anyMatch(c -> c.getPageNumber() == 1);
-        boolean hasPage2 = chunks.stream().anyMatch(c -> c.getPageNumber() == 2);
+        boolean hasPage1 = chunks.stream().anyMatch(c -> c.pageNumber() == 1);
+        boolean hasPage2 = chunks.stream().anyMatch(c -> c.pageNumber() == 2);
         assertTrue(hasPage1, "Expected at least one chunk from page 1");
         assertTrue(hasPage2, "Expected at least one chunk from page 2");
 
-        chunks.forEach(c -> assertEquals("pages.pdf", c.getSourceFilename()));
+        chunks.forEach(c -> assertEquals("pages.pdf", c.sourceFilename()));
 
         for (int i = 0; i < chunks.size(); i++) {
-            assertEquals(i, chunks.get(i).getChunkIndex());
+            assertEquals(i, chunks.get(i).chunkIndex());
         }
 
         System.out.println("Chunks with page references:");
@@ -131,7 +133,7 @@ class DocumentIngestionServiceTest {
         List<DocumentChunk> chunks = result.getChunks();
         assertTrue(chunks.size() >= 2, "Expected overlapping chunks, got " + chunks.size());
 
-        chunks.forEach(c -> assertFalse(c.getContent().trim().isEmpty()));
+        chunks.forEach(c -> assertFalse(c.content().trim().isEmpty()));
 
         System.out.println("Overlap test: " + chunks.size() + " chunks from single page");
     }

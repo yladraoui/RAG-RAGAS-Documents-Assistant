@@ -1,7 +1,6 @@
 package org.mql.documentassistant.service;
 
 import org.mql.documentassistant.model.DocumentChunk;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
@@ -10,28 +9,25 @@ import java.util.List;
 
 /**
  * Service responsible for importing a document and dividing its text into
- * overlapping chunks while preserving page references.
+ * overlapping chunks with source metadata.
  *
- * <p>Delegates document reading to a {@link DocumentLoaderRegistry} (the
- * abstraction) and validation to {@link DocumentValidator}; it never instantiates
- * a concrete loader directly.
+ * <p>Delegates document reading to a {@link DocumentLoaderRegistry}, validation to
+ * {@link DocumentValidator}, and chunking to a {@link Chunker}; it never instantiates
+ * a concrete loader or chunker directly.
  */
 @Service
 public class DocumentIngestionService {
 
     private final DocumentLoaderRegistry loaderRegistry;
     private final DocumentValidator validator;
-    private final int chunkSize;
-    private final int chunkOverlap;
+    private final Chunker chunker;
 
     public DocumentIngestionService(DocumentLoaderRegistry loaderRegistry,
                                     DocumentValidator validator,
-                                    @Value("${document.chunk-size:1000}") int chunkSize,
-                                    @Value("${document.chunk-overlap:150}") int chunkOverlap) {
+                                    Chunker chunker) {
         this.loaderRegistry = loaderRegistry;
         this.validator = validator;
-        this.chunkSize = chunkSize;
-        this.chunkOverlap = chunkOverlap;
+        this.chunker = chunker;
     }
 
     /**
@@ -76,7 +72,28 @@ public class DocumentIngestionService {
 
         try {
             LoadedDocument loaded = loaderRegistry.load(file);
-            List<DocumentChunk> chunks = chunk(loaded);
+            List<DocumentChunk> chunks = new ArrayList<>();
+            int globalChunkIndex = 0;
+
+            List<String> pages = loaded.pages();
+            if (!pages.isEmpty()) {
+                for (int pageIndex = 0; pageIndex < pages.size(); pageIndex++) {
+                    int pageNumber = pageIndex + 1;
+                    for (DocumentChunk chunk : chunker.chunk(pages.get(pageIndex), loaded.filename(), pageNumber)) {
+                        chunks.add(new DocumentChunk(
+                                null, chunk.content(), chunk.sourceFilename(),
+                                chunk.pageNumber(), globalChunkIndex));
+                        globalChunkIndex++;
+                    }
+                }
+            } else {
+                for (DocumentChunk chunk : chunker.chunk(loaded.text(), loaded.filename(), 1)) {
+                    chunks.add(new DocumentChunk(
+                            null, chunk.content(), chunk.sourceFilename(),
+                            chunk.pageNumber(), globalChunkIndex));
+                    globalChunkIndex++;
+                }
+            }
 
             if (chunks.isEmpty()) {
                 throw new DocumentImportException(
@@ -97,63 +114,9 @@ public class DocumentIngestionService {
         }
     }
 
-    private List<DocumentChunk> chunk(LoadedDocument loaded) {
-        List<DocumentChunk> chunks = new ArrayList<>();
-        int globalChunkIndex = 0;
-
-        List<String> pages = loaded.pages();
-        if (!pages.isEmpty()) {
-            for (int pageIndex = 0; pageIndex < pages.size(); pageIndex++) {
-                int pageNumber = pageIndex + 1;
-                for (String chunkText : chunkText(pages.get(pageIndex))) {
-                    chunks.add(new DocumentChunk(
-                            chunkText, loaded.filename(), pageNumber, globalChunkIndex));
-                    globalChunkIndex++;
-                }
-            }
-        } else {
-            for (String chunkText : chunkText(loaded.text())) {
-                chunks.add(new DocumentChunk(
-                        chunkText, loaded.filename(), 1, globalChunkIndex));
-                globalChunkIndex++;
-            }
-        }
-        return chunks;
-    }
-
-    private List<String> chunkText(String text) {
-        List<String> chunks = new ArrayList<>();
-        if (text == null || text.trim().isEmpty()) {
-            return chunks;
-        }
-
-        int start = 0;
-        int textLength = text.length();
-        while (start < textLength) {
-            int end = Math.min(start + chunkSize, textLength);
-            chunks.add(text.substring(start, end));
-            if (end >= textLength) {
-                break;
-            }
-            start = end - chunkOverlap;
-            if (start < 0) {
-                start = 0;
-            }
-        }
-        return chunks;
-    }
-
     private static String extensionOf(File file) {
         String name = file.getName();
         int dot = name.lastIndexOf('.');
         return dot < 0 ? "" : name.substring(dot + 1);
-    }
-
-    public int getChunkSize() {
-        return chunkSize;
-    }
-
-    public int getChunkOverlap() {
-        return chunkOverlap;
     }
 }

@@ -1,42 +1,41 @@
 package org.mql.documentassistant.model;
 
+import java.util.Objects;
+import java.util.UUID;
+
 /**
- * A single text chunk produced from a PDF document, carrying metadata
- * about its origin (source file, page number, chunk index).
+ * A single text chunk produced from a document, carrying metadata about its origin
+ * (document id, source file, page number, chunk index).
+ *
+ * @param documentId the id of the document this chunk belongs to, {@code null} until
+ *                   the chunk is assigned to a stored document
+ * @param content    the chunk text
+ * @param sourceFilename the source file name
+ * @param pageNumber the page number the chunk comes from, if known
+ * @param chunkIndex the sequential index of the chunk within the document
  */
-public class DocumentChunk {
-
-    private final String content;
-    private final String sourceFilename;
-    private final int pageNumber;
-    private final int chunkIndex;
-
-    public DocumentChunk(String content, String sourceFilename, int pageNumber, int chunkIndex) {
-        this.content = content;
-        this.sourceFilename = sourceFilename;
-        this.pageNumber = pageNumber;
-        this.chunkIndex = chunkIndex;
+public record DocumentChunk(
+        UUID documentId,
+        String content,
+        String sourceFilename,
+        Integer pageNumber,
+        int chunkIndex
+) {
+    public DocumentChunk {
+        Objects.requireNonNull(content, "content must not be null");
+        Objects.requireNonNull(sourceFilename, "sourceFilename must not be null");
     }
 
-    public String getContent() {
-        return content;
-    }
-
-    public String getSourceFilename() {
-        return sourceFilename;
-    }
-
-    public int getPageNumber() {
-        return pageNumber;
-    }
-
-    public int getChunkIndex() {
-        return chunkIndex;
+    /**
+     * Returns a copy of this chunk assigned to the given document.
+     */
+    public DocumentChunk assignedTo(UUID documentId) {
+        return new DocumentChunk(documentId, content, sourceFilename, pageNumber, chunkIndex);
     }
 
     @Override
     public String toString() {
-        return "DocumentChunk[page=" + pageNumber + ", chunk=" + chunkIndex
+        return "DocumentChunk[doc=" + documentId + ", page=" + pageNumber + ", chunk=" + chunkIndex
                 + ", file=" + sourceFilename + ", length=" + content.length() + "]";
     }
 }

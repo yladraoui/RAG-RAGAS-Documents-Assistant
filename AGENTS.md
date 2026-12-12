@@ -111,7 +111,7 @@ Business code currently depends on the concrete `DocumentService` (PDFBox) direc
 
 - [x] T1 Document loader abstraction (refactor PDF)
 - [x] T2 DOCX support
-- [ ] T3 File type validation and error handling
+- [x] T3 File type validation and error handling
 - [ ] T4 Document model and multi-document storage
 - [ ] T5 Multi-upload endpoint/UI
 - [ ] T6 Per-document chunking with source metadata
@@ -131,5 +131,10 @@ Business code currently depends on the concrete `DocumentService` (PDFBox) direc
 - Done: Added Apache POI `poi-ooxml` dependency; implemented `DocxLoader` extracting paragraphs + tables in document order via `XWPFDocument.getBodyElements()`; registered it as a Spring bean (picked up automatically by `DefaultDocumentLoaderRegistry` — no changes to `PdfDocumentLoader` or business logic). DOCX reports `pageCount=null` (no fixed page model) with a single pseudo-page chunk reference.
 - Tests: new `DocxLoaderTest` with a programmatically built sample .docx (paragraphs + table), covering supports, load content/type, registry routing for .docx/.pdf, unsupported-type rejection, and missing-file handling.
 - Verified: `mvn test` → 30 run, 0 failures, 0 errors, 7 skipped (Groq-gated).
-- Next: T3 file type validation and error handling (typed exceptions, size/file limits, status code mapping).
+
+**T3 (done): File type validation and error handling.**
+- Done: Introduced `DocumentException` base (status code + user-facing message), refactored `DocumentImportException` to extend it (400), and added `UnsupportedFileTypeException` (415), `FileTooLargeException` (413), `EmptyDocumentException` (422, extends DocumentImportException), `CorruptedFileException` (400). Implemented `DocumentValidator` checking extension AND content type (magic bytes: %PDF / PK ZIP), configurable max file size (default 10 MB) and max files per upload (default 5). Wired validator into `DocumentService.importPdf`; loaders now throw `EmptyDocumentException` when no extractable text. Added `document.max-file-size`, `document.max-files`, `document.allowed-types` to application.properties.
+- Tests: new `DocumentValidatorTest` (12 tests) covering valid pdf/docx, case-insensitive extensions, unsupported extension, content-type mismatch, oversized file, empty file, missing file, null file, too many files, up-to-max files, and per-file list validation; updated `DocumentServiceTest` to expect the specific new exception types.
+- Verified: `mvn test` → 42 run, 0 failures, 0 errors, 7 skipped (Groq-gated).
+- Next: T4 document model and multi-document storage (Document model, InMemoryDocumentRepository, DocumentService, replace single current-PDF state).
 - Known issue: none.

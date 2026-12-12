@@ -21,7 +21,7 @@ public class PdfDocumentLoader implements DocumentLoader {
 
     @Override
     public boolean supports(String extension) {
-        return TYPE.equals(extension);
+        return TYPE.equalsIgnoreCase(extension);
     }
 
     @Override
@@ -49,7 +49,7 @@ public class PdfDocumentLoader implements DocumentLoader {
 
             String text = fullText.toString();
             if (text == null || text.trim().isEmpty()) {
-                throw new DocumentImportException(
+                throw new EmptyDocumentException(
                         "PDF document contains no extractable text: " + file.getName());
             }
 

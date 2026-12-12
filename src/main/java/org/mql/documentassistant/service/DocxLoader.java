@@ -63,7 +63,7 @@ public class DocxLoader implements DocumentLoader {
 
             String text = fullText.toString();
             if (text == null || text.trim().isEmpty()) {
-                throw new DocumentImportException(
+                throw new EmptyDocumentException(
                         "DOCX document contains no extractable text: " + file.getName());
             }
 

@@ -13,19 +13,23 @@ import java.util.List;
  * overlapping chunks while preserving page references.
  *
  * <p>Delegates document reading to a {@link DocumentLoaderRegistry} (the
- * abstraction) and never instantiates a concrete loader directly.
+ * abstraction) and validation to {@link DocumentValidator}; it never instantiates
+ * a concrete loader directly.
  */
 @Service
 public class DocumentService {
 
     private final DocumentLoaderRegistry loaderRegistry;
+    private final DocumentValidator validator;
     private final int chunkSize;
     private final int chunkOverlap;
 
     public DocumentService(DocumentLoaderRegistry loaderRegistry,
+                           DocumentValidator validator,
                            @Value("${document.chunk-size:1000}") int chunkSize,
                            @Value("${document.chunk-overlap:150}") int chunkOverlap) {
         this.loaderRegistry = loaderRegistry;
+        this.validator = validator;
         this.chunkSize = chunkSize;
         this.chunkOverlap = chunkOverlap;
     }
@@ -38,19 +42,21 @@ public class DocumentService {
      * @param file the file to import
      * @return a DocumentImportResult containing filename, page count, text length,
      *         and the list of chunks
-     * @throws DocumentImportException if the file type is unsupported or the file
-     *         is invalid or empty
+     * @throws DocumentException one of the typed validation/import exceptions
      */
     public DocumentImportResult importPdf(File file) {
         if (file == null || !file.exists()) {
-            throw new DocumentImportException(
+            throw new CorruptedFileException(
                     "File not found: " + (file == null ? "null" : file.getPath()));
         }
 
         String extension = extensionOf(file);
-        if (!loaderRegistry.supports(extension)) {
-            throw new DocumentImportException("File is not a PDF: " + file.getName());
+        if (!"pdf".equalsIgnoreCase(extension)) {
+            throw new UnsupportedFileTypeException("File is not a PDF: " + file.getName());
         }
+
+        // Size, content-type and emptiness validation (T3).
+        validator.validate(file);
 
         try {
             LoadedDocument loaded = loaderRegistry.load(file);
